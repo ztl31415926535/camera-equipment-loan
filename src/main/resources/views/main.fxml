@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<BorderPane xmlns:fx="http://javafx.com/fxml/1" fx:controller="cn.edu.camera.MainController">
+  <top>
+    <VBox spacing="12">
+      <padding><Insets top="20" right="24" bottom="16" left="24"/></padding>
+      <Label text="学院摄影器材预约与借还系统" style="-fx-font-size: 24px; -fx-font-weight: bold;"/>
+      <Label text="协作开发底版 · 通过下方入口开发各自模块" />
+      <HBox spacing="12">
+        <Button text="1 · 器材管理" onAction="#showEquipment"/>
+        <Button text="2 · 学生预约" onAction="#showBooking"/>
+        <Button text="3 · 审批与借还" onAction="#showCheckout"/>
+        <Button text="4 · 故障换机" onAction="#showReplacement"/>
+      </HBox>
+    </VBox>
+  </top>
+  <center><StackPane fx:id="content"/></center>
+</BorderPane>

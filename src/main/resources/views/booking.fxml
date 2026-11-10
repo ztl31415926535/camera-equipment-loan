@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="cn.edu.camera.booking.BookingController" spacing="16">
+  <padding><Insets top="20" right="24" bottom="20" left="24"/></padding>
+  <Label text="学生预约 · 2 号模块" style="-fx-font-size: 22px; -fx-font-weight: bold;"/>
+  <Label text="先完成器材选择、提交申请和我的预约。当前提供共用时间规则的演示入口。" wrapText="true"/>
+  <Label text="示例中已有一笔开始日期当天 14:00–16:00 的预约。填写时段后可以检查是否重叠。" wrapText="true"/>
+  <HBox spacing="12" alignment="CENTER_LEFT">
+    <Label text="借出"/><DatePicker fx:id="startDate"/><TextField fx:id="startTime" text="14:30" prefWidth="90"/>
+  </HBox>
+  <HBox spacing="12" alignment="CENTER_LEFT">
+    <Label text="归还"/><DatePicker fx:id="endDate"/><TextField fx:id="endTime" text="16:30" prefWidth="90"/>
+  </HBox>
+  <Button text="检查示例时段" onAction="#checkTime"/>
+  <Label fx:id="result" text="示例数据只用于时间规则演示，预约提交功能待开发。" wrapText="true"/>
+</VBox>

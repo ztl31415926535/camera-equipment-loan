@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.geometry.Insets?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="cn.edu.camera.equipment.EquipmentController" spacing="16">
+  <padding><Insets top="20" right="24" bottom="20" left="24"/></padding>
+  <Label text="器材管理 · 1 号模块" style="-fx-font-size: 22px; -fx-font-weight: bold;"/>
+  <Label text="开发任务：器材列表、录入编辑、型号与编号管理、登记维修。请从此页面和对应控制器开始。" wrapText="true"/>
+  <Label text="此处是已接入主窗口的模块入口，具体业务功能由对应成员实现。" wrapText="true"/>
+</VBox>
