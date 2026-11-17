@@ -1,10 +1,53 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.geometry.Insets?>
-<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="cn.edu.camera.equipment.EquipmentController" spacing="16">
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="cn.edu.camera.equipment.EquipmentController" spacing="12">
   <padding><Insets top="20" right="24" bottom="20" left="24"/></padding>
-  <Label text="器材管理 · 1 号模块" style="-fx-font-size: 22px; -fx-font-weight: bold;"/>
-  <Label text="开发任务：器材列表、录入编辑、型号与编号管理、登记维修。请从此页面和对应控制器开始。" wrapText="true"/>
-  <Label text="此处是已接入主窗口的模块入口，具体业务功能由对应成员实现。" wrapText="true"/>
+  <VBox spacing="4">
+    <Label text="器材列表 · 1 号模块" style="-fx-font-size: 22px; -fx-font-weight: bold;"/>
+    <Label text="数据来自 MySQL 的 equipment 表。可按器材编号、名称、类别、型号或备注搜索，并新增、编辑、删除器材。" wrapText="true" style="-fx-text-fill: #555;"/>
+  </VBox>
+  <HBox spacing="8" alignment="CENTER_LEFT">
+    <Label text="关键词"/>
+    <TextField fx:id="keywordField" promptText="编号 / 名称 / 型号 / 类别 / 备注" prefWidth="280" onAction="#reload"/>
+    <Label text="状态"/>
+    <ComboBox fx:id="statusFilter" prefWidth="120"/>
+    <Button text="查询" onAction="#reload"/>
+    <Button fx:id="refreshButton" text="刷新" onAction="#reload"/>
+    <Button text="重置条件" onAction="#resetFilters"/>
+  </HBox>
+  <HBox spacing="8" alignment="CENTER_LEFT">
+    <Button fx:id="addButton" text="新增器材" onAction="#createEquipment"/>
+    <Button fx:id="editButton" text="编辑选中" onAction="#editEquipment"/>
+    <Button fx:id="deleteButton" text="删除选中" onAction="#deleteEquipment" style="-fx-text-fill: #b91c1c;"/>
+    <Region HBox.hgrow="ALWAYS"/>
+    <Label text="编辑/删除前请先在表格中选中一行" style="-fx-text-fill: #777;"/>
+  </HBox>
+  <HBox spacing="8" alignment="CENTER_LEFT">
+    <Label fx:id="summaryLabel" style="-fx-text-fill: #333; -fx-font-weight: bold;" text="正在统计…"/>
+    <Region HBox.hgrow="ALWAYS"/>
+  </HBox>
+  <TableView fx:id="equipmentTable" VBox.vgrow="ALWAYS">
+    <placeholder>
+      <Label text="正在从数据库读取器材列表…"/>
+    </placeholder>
+    <columns>
+      <TableColumn fx:id="assetCodeColumn" text="器材编号" prefWidth="110"/>
+      <TableColumn fx:id="nameColumn" text="名称" prefWidth="150"/>
+      <TableColumn fx:id="categoryColumn" text="类别" prefWidth="90"/>
+      <TableColumn fx:id="modelCodeColumn" text="型号" prefWidth="140"/>
+      <TableColumn fx:id="statusColumn" text="状态" prefWidth="80"/>
+      <TableColumn fx:id="notesColumn" text="备注" prefWidth="260"/>
+      <TableColumn fx:id="createdAtColumn" text="入库时间" prefWidth="130"/>
+    </columns>
+  </TableView>
+  <Label fx:id="messageLabel" wrapText="true" style="-fx-text-fill: #555;" text="正在读取数据库…"/>
 </VBox>
