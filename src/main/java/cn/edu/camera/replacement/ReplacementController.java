@@ -1,5 +1,222 @@
 package cn.edu.camera.replacement;
 
-/** Entry point for the replacement screen. Add this module's event handlers here. */
+import java.time.format.DateTimeFormatter;
+import java.util.concurrent.Callable;
+import java.util.function.Consumer;
+import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.concurrent.Task;
+import javafx.fxml.FXML;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextArea;
+
+/** JavaFX controller for reporting equipment faults and replacing affected reservations. */
 public class ReplacementController {
+    @FXML private ComboBox<EquipmentItem> faultyEquipment;
+    @FXML private TextArea reason;
+    @FXML private Button refreshButton;
+    @FXML private Button reportFaultButton;
+    @FXML private Button confirmButton;
+    @FXML private Label result;
+
+    @FXML private TableView<AffectedReservation> affectedReservations;
+    @FXML private TableColumn<AffectedReservation, String> reservationIdColumn;
+    @FXML private TableColumn<AffectedReservation, String> studentColumn;
+    @FXML private TableColumn<AffectedReservation, String> oldEquipmentColumn;
+    @FXML private TableColumn<AffectedReservation, String> startColumn;
+    @FXML private TableColumn<AffectedReservation, String> endColumn;
+    @FXML private TableColumn<AffectedReservation, String> purposeColumn;
+
+    @FXML private TableView<EquipmentItem> candidates;
+    @FXML private TableColumn<EquipmentItem, String> candidateCodeColumn;
+    @FXML private TableColumn<EquipmentItem, String> candidateNameColumn;
+    @FXML private TableColumn<EquipmentItem, String> candidateModelColumn;
+
+    private static final DateTimeFormatter DISPLAY_TIME =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+    private final ReplacementService service = new ReplacementService("admin_demo");
+    private boolean busy;
+    private boolean applyingData;
+
+    @FXML
+    private void initialize() {
+        reservationIdColumn.setCellValueFactory(c -> text(c.getValue().id()));
+        studentColumn.setCellValueFactory(c -> text(c.getValue().studentName()));
+        oldEquipmentColumn.setCellValueFactory(c -> text(
+                c.getValue().oldAssetCode() + " · " + c.getValue().oldEquipmentName()));
+        startColumn.setCellValueFactory(c -> text(c.getValue().start().format(DISPLAY_TIME)));
+        endColumn.setCellValueFactory(c -> text(c.getValue().end().format(DISPLAY_TIME)));
+        purposeColumn.setCellValueFactory(c -> text(c.getValue().purpose()));
+
+        candidateCodeColumn.setCellValueFactory(c -> text(c.getValue().assetCode()));
+        candidateNameColumn.setCellValueFactory(c -> text(c.getValue().name()));
+        candidateModelColumn.setCellValueFactory(c -> text(c.getValue().modelCode()));
+
+        affectedReservations.setPlaceholder(new Label("该器材目前没有等待换机的预约。"));
+        candidates.setPlaceholder(new Label("选择一条受影响预约后查找同型号替代器材。"));
+
+        faultyEquipment.valueProperty().addListener((observable, previous, current) -> {
+            if (!applyingData) {
+                loadSelectedEquipment();
+            }
+        });
+        affectedReservations.getSelectionModel().selectedItemProperty().addListener(
+                (observable, previous, current) -> loadCandidates(current));
+        candidates.getSelectionModel().selectedItemProperty().addListener(
+                (observable, previous, current) -> updateActions());
+        refresh();
+    }
+
+    @FXML
+    private void refresh() {
+        EquipmentItem selected = faultyEquipment.getValue();
+        Long equipmentId = selected == null ? null : selected.id();
+        execute(() -> service.load(equipmentId), data -> {
+            applyData(data, equipmentId);
+            result.setText("数据已刷新。请选择器材登记故障，或继续处理等待换机的预约。");
+        }, "刷新失败。");
+    }
+
+    private void loadSelectedEquipment() {
+        EquipmentItem selected = faultyEquipment.getValue();
+        candidates.getItems().clear();
+        if (selected == null) {
+            affectedReservations.getItems().clear();
+            updateActions();
+            return;
+        }
+        execute(() -> service.load(selected.id()), data -> {
+            applyData(data, selected.id());
+            result.setText(data.affected().isEmpty()
+                    ? "该器材没有等待换机的预约。"
+                    : "找到 " + data.affected().size() + " 条等待换机的预约，请逐条选择替代器材。");
+        }, "读取受影响预约失败。");
+    }
+
+    @FXML
+    private void reportFault() {
+        EquipmentItem selected = faultyEquipment.getValue();
+        if (selected == null) {
+            result.setText("请先选择故障器材。");
+            return;
+        }
+        try {
+            String faultReason = ReplacementService.requireReason(reason.getText());
+            execute(() -> service.reportFault(selected.id(), faultReason), data -> {
+                applyData(data, selected.id());
+                result.setText("故障已登记，器材已进入维修状态；共有 "
+                        + data.affected().size() + " 条已批准预约需要换机。");
+            }, "故障登记结果未确认，请刷新后核对状态。");
+        } catch (IllegalArgumentException ex) {
+            result.setText(ex.getMessage());
+        }
+    }
+
+    private void loadCandidates(AffectedReservation reservation) {
+        candidates.getItems().clear();
+        updateActions();
+        if (reservation == null || applyingData) {
+            return;
+        }
+        execute(() -> service.candidates(reservation.id()), items -> {
+            candidates.getItems().setAll(items);
+            result.setText(items.isEmpty()
+                    ? "当前没有同型号且时段不冲突的替代器材。"
+                    : "找到 " + items.size() + " 件可用替代器材，请选择后确认换机。");
+        }, "替代器材查询失败。");
+    }
+
+    @FXML
+    private void confirmReplacement() {
+        AffectedReservation reservation = affectedReservations.getSelectionModel().getSelectedItem();
+        EquipmentItem candidate = candidates.getSelectionModel().getSelectedItem();
+        if (reservation == null || candidate == null) {
+            result.setText("请先选择受影响预约和替代器材。");
+            return;
+        }
+        try {
+            String faultReason = ReplacementService.requireReason(reason.getText());
+            execute(() -> {
+                service.replace(reservation.id(), reservation.oldEquipmentId(), candidate.id(), faultReason);
+                return null;
+            }, ignored -> {
+                result.setText("预约 #" + reservation.id() + " 已换用 "
+                        + candidate.assetCode() + "，换机历史已保存。");
+                loadSelectedEquipment();
+            }, "换机结果未确认，请刷新后核对预约和历史记录。");
+        } catch (IllegalArgumentException ex) {
+            result.setText(ex.getMessage());
+        }
+    }
+
+    private void applyData(ReplacementService.PageData data, Long selectedEquipmentId) {
+        applyingData = true;
+        try {
+            faultyEquipment.getItems().setAll(data.equipment());
+            EquipmentItem selected = data.equipment().stream()
+                    .filter(item -> selectedEquipmentId != null && item.id() == selectedEquipmentId)
+                    .findFirst().orElse(null);
+            faultyEquipment.setValue(selected);
+            affectedReservations.getItems().setAll(data.affected());
+            candidates.getItems().clear();
+        } finally {
+            applyingData = false;
+        }
+        updateActions();
+    }
+
+    private <T> void execute(Callable<T> action, Consumer<T> success, String failurePrefix) {
+        if (busy) {
+            return;
+        }
+        setBusy(true);
+        Task<T> task = new Task<>() {
+            @Override protected T call() throws Exception {
+                return action.call();
+            }
+        };
+        task.setOnSucceeded(event -> {
+            setBusy(false);
+            success.accept(task.getValue());
+        });
+        task.setOnFailed(event -> {
+            setBusy(false);
+            result.setText(failurePrefix + " " + friendlyMessage(task.getException()));
+        });
+        Thread worker = new Thread(task, "replacement-database");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private void setBusy(boolean value) {
+        busy = value;
+        updateActions();
+    }
+
+    private void updateActions() {
+        refreshButton.setDisable(busy);
+        reportFaultButton.setDisable(busy || faultyEquipment.getValue() == null);
+        confirmButton.setDisable(busy
+                || affectedReservations.getSelectionModel().getSelectedItem() == null
+                || candidates.getSelectionModel().getSelectedItem() == null);
+    }
+
+    private static ReadOnlyStringWrapper text(Object value) {
+        return new ReadOnlyStringWrapper(String.valueOf(value));
+    }
+
+    private static String friendlyMessage(Throwable throwable) {
+        Throwable root = throwable;
+        while (root != null && root.getCause() != null && root.getCause() != root) {
+            root = root.getCause();
+        }
+        if (root == null) {
+            return "未知错误";
+        }
+        String message = root.getMessage();
+        return message == null || message.isBlank() ? root.getClass().getSimpleName() : message;
+    }
 }
