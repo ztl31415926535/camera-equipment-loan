@@ -1,0 +1,234 @@
+package cn.edu.camera.checkout;
+
+import cn.edu.camera.common.TimeWindow;
+import cn.edu.camera.model.EquipmentStatus;
+import cn.edu.camera.model.ReservationStatus;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.sql.Types;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * SQL access for approval, checkout and return. Transaction boundaries belong to
+ * {@link CheckoutService}; every method here uses the caller's connection.
+ */
+public class CheckoutRepository {
+    public record ReservationState(long id, long studentId, long equipmentId,
+                                   LocalDateTime start, LocalDateTime end,
+                                   ReservationStatus status) {
+    }
+
+    public record EquipmentState(long id, String assetCode, EquipmentStatus status) {
+    }
+
+    public long adminId(Connection connection, String username) throws SQLException {
+        try (var query = connection.prepareStatement(
+                "SELECT id FROM app_user WHERE username=? AND role='ADMIN'")) {
+            query.setString(1, username);
+            try (var rows = query.executeQuery()) {
+                if (!rows.next()) {
+                    throw new IllegalArgumentException("管理员身份不存在，请导入演示数据或检查当前账号。");
+                }
+                return rows.getLong(1);
+            }
+        }
+    }
+
+    public List<CheckoutReservation> list(Connection connection) throws SQLException {
+        var result = new ArrayList<CheckoutReservation>();
+        try (var query = connection.prepareStatement("""
+                SELECT r.id, r.student_id, u.display_name, r.equipment_id,
+                       e.asset_code, e.name, e.model_code, e.status AS equipment_status,
+                       r.start_at, r.end_at, r.purpose, r.status AS reservation_status,
+                       r.reviewed_at, r.checked_out_at, r.returned_at,
+                       r.review_note, r.return_note
+                FROM reservation r
+                JOIN app_user u ON u.id=r.student_id
+                JOIN equipment e ON e.id=r.equipment_id
+                ORDER BY CASE r.status
+                           WHEN 'PENDING' THEN 0
+                           WHEN 'APPROVED' THEN 1
+                           WHEN 'CHECKED_OUT' THEN 2
+                           WHEN 'REPLACEMENT_REQUIRED' THEN 3
+                           WHEN 'RETURNED' THEN 4
+                           WHEN 'REJECTED' THEN 5
+                           ELSE 6
+                         END,
+                         r.start_at, r.id
+                """); var rows = query.executeQuery()) {
+            while (rows.next()) {
+                result.add(readReservation(rows));
+            }
+        }
+        return result;
+    }
+
+    public ReservationState reservation(Connection connection, long reservationId)
+            throws SQLException {
+        try (var query = connection.prepareStatement("""
+                SELECT id, student_id, equipment_id, start_at, end_at, status
+                FROM reservation WHERE id=?
+                """)) {
+            query.setLong(1, reservationId);
+            try (var rows = query.executeQuery()) {
+                if (!rows.next()) {
+                    throw new IllegalArgumentException("预约不存在，请刷新后重试。");
+                }
+                return readState(rows);
+            }
+        }
+    }
+
+    public ReservationState lockReservation(Connection connection, long reservationId)
+            throws SQLException {
+        try (var query = connection.prepareStatement("""
+                SELECT id, student_id, equipment_id, start_at, end_at, status
+                FROM reservation WHERE id=? FOR UPDATE
+                """)) {
+            query.setLong(1, reservationId);
+            try (var rows = query.executeQuery()) {
+                if (!rows.next()) {
+                    throw new IllegalArgumentException("预约不存在，请刷新后重试。");
+                }
+                return readState(rows);
+            }
+        }
+    }
+
+    public EquipmentState lockEquipment(Connection connection, long equipmentId)
+            throws SQLException {
+        try (var query = connection.prepareStatement("""
+                SELECT id, asset_code, status FROM equipment WHERE id=? FOR UPDATE
+                """)) {
+            query.setLong(1, equipmentId);
+            try (var rows = query.executeQuery()) {
+                if (!rows.next()) {
+                    throw new IllegalArgumentException("器材不存在，请刷新后重试。");
+                }
+                return new EquipmentState(rows.getLong("id"), rows.getString("asset_code"),
+                        EquipmentStatus.valueOf(rows.getString("status")));
+            }
+        }
+    }
+
+    /**
+     * Same rule as the shared booking query: half-open interval, occupied by
+     * APPROVED/CHECKED_OUT, plus overdue CHECKED_OUT rows that still block the
+     * equipment until an administrator handles the return.
+     * Caller must hold the equipment row lock on this connection.
+     */
+    public boolean hasConflict(Connection connection, long equipmentId, TimeWindow requested,
+                               Long excludedReservationId) throws SQLException {
+        String sql = """
+                SELECT id FROM reservation
+                WHERE equipment_id=?
+                  AND ((status IN ('APPROVED','CHECKED_OUT')
+                        AND start_at < ? AND end_at > ?)
+                       OR (status='CHECKED_OUT' AND end_at <= CURRENT_TIMESTAMP))
+                """;
+        if (excludedReservationId != null) {
+            sql += " AND id <> ?";
+        }
+        sql += " LIMIT 1 FOR UPDATE";
+        try (var query = connection.prepareStatement(sql)) {
+            query.setLong(1, equipmentId);
+            query.setTimestamp(2, Timestamp.valueOf(requested.end()));
+            query.setTimestamp(3, Timestamp.valueOf(requested.start()));
+            if (excludedReservationId != null) {
+                query.setLong(4, excludedReservationId);
+            }
+            try (var rows = query.executeQuery()) {
+                return rows.next();
+            }
+        }
+    }
+
+    public void approve(Connection connection, long reservationId, long adminId, String note)
+            throws SQLException {
+        review(connection, reservationId, adminId, note, "APPROVED");
+    }
+
+    public void reject(Connection connection, long reservationId, long adminId, String note)
+            throws SQLException {
+        review(connection, reservationId, adminId, note, "REJECTED");
+    }
+
+    private void review(Connection connection, long reservationId, long adminId, String note,
+                        String newStatus) throws SQLException {
+        String sql = """
+                UPDATE reservation
+                SET status=?, reviewed_by=?, reviewed_at=CURRENT_TIMESTAMP, review_note=?
+                WHERE id=? AND status='PENDING'
+                """;
+        try (var update = connection.prepareStatement(sql)) {
+            update.setString(1, newStatus);
+            update.setLong(2, adminId);
+            if (note == null) {
+                update.setNull(3, Types.VARCHAR);
+            } else {
+                update.setString(3, note);
+            }
+            update.setLong(4, reservationId);
+            requireOne(update.executeUpdate(), "申请已被其他人审批，请刷新后重试。");
+        }
+    }
+
+    public void checkOut(Connection connection, long reservationId) throws SQLException {
+        try (var update = connection.prepareStatement("""
+                UPDATE reservation SET status='CHECKED_OUT', checked_out_at=CURRENT_TIMESTAMP
+                WHERE id=? AND status='APPROVED'
+                """)) {
+            update.setLong(1, reservationId);
+            requireOne(update.executeUpdate(), "申请状态已变化，不能重复领用，请刷新后重试。");
+        }
+    }
+
+    public void returnEquipment(Connection connection, long reservationId, String acceptanceNote)
+            throws SQLException {
+        try (var update = connection.prepareStatement("""
+                UPDATE reservation
+                SET status='RETURNED', returned_at=CURRENT_TIMESTAMP, return_note=?
+                WHERE id=? AND status='CHECKED_OUT'
+                """)) {
+            update.setString(1, acceptanceNote);
+            update.setLong(2, reservationId);
+            requireOne(update.executeUpdate(), "申请状态已变化，不能重复归还，请刷新后重试。");
+        }
+    }
+
+    private static void requireOne(int affectedRows, String message) {
+        if (affectedRows != 1) {
+            throw new IllegalArgumentException(message);
+        }
+    }
+
+    private static ReservationState readState(ResultSet rows) throws SQLException {
+        return new ReservationState(rows.getLong("id"), rows.getLong("student_id"),
+                rows.getLong("equipment_id"), rows.getTimestamp("start_at").toLocalDateTime(),
+                rows.getTimestamp("end_at").toLocalDateTime(),
+                ReservationStatus.valueOf(rows.getString("status")));
+    }
+
+    private static CheckoutReservation readReservation(ResultSet rows) throws SQLException {
+        return new CheckoutReservation(rows.getLong("id"), rows.getLong("student_id"),
+                rows.getString("display_name"), rows.getLong("equipment_id"),
+                rows.getString("asset_code"), rows.getString("name"), rows.getString("model_code"),
+                EquipmentStatus.valueOf(rows.getString("equipment_status")),
+                rows.getTimestamp("start_at").toLocalDateTime(),
+                rows.getTimestamp("end_at").toLocalDateTime(),
+                rows.getString("purpose"),
+                ReservationStatus.valueOf(rows.getString("reservation_status")),
+                localTime(rows.getTimestamp("reviewed_at")),
+                localTime(rows.getTimestamp("checked_out_at")),
+                localTime(rows.getTimestamp("returned_at")),
+                rows.getString("review_note"), rows.getString("return_note"));
+    }
+
+    private static LocalDateTime localTime(Timestamp value) {
+        return value == null ? null : value.toLocalDateTime();
+    }
+}

@@ -1,5 +1,298 @@
 package cn.edu.camera.checkout;
 
-/** Entry point for the checkout screen. Add this module's event handlers here. */
+import cn.edu.camera.model.ReservationStatus;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.function.Consumer;
+import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.concurrent.Task;
+import javafx.fxml.FXML;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextArea;
+
+/** JavaFX controller for approving, checking out and accepting returned equipment. */
 public class CheckoutController {
+    public enum Filter {
+        ALL("全部"),
+        PENDING("待审批"),
+        APPROVED("已批准 · 待领用"),
+        CHECKED_OUT("已领用 · 待归还"),
+        REPLACEMENT("待换机"),
+        FINISHED("已结束");
+
+        private final String label;
+
+        Filter(String label) {
+            this.label = label;
+        }
+
+        boolean matches(ReservationStatus status) {
+            return switch (this) {
+                case ALL -> true;
+                case PENDING -> status == ReservationStatus.PENDING;
+                case APPROVED -> status == ReservationStatus.APPROVED;
+                case CHECKED_OUT -> status == ReservationStatus.CHECKED_OUT;
+                case REPLACEMENT -> status == ReservationStatus.REPLACEMENT_REQUIRED;
+                case FINISHED -> status == ReservationStatus.RETURNED
+                        || status == ReservationStatus.REJECTED
+                        || status == ReservationStatus.CANCELLED;
+            };
+        }
+
+        @Override
+        public String toString() {
+            return label;
+        }
+    }
+
+    private static final DateTimeFormatter DISPLAY_TIME =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
+    @FXML private ComboBox<Filter> filter;
+    @FXML private Button refreshButton;
+    @FXML private Label result;
+    @FXML private TableView<CheckoutReservation> reservations;
+    @FXML private TableColumn<CheckoutReservation, String> idColumn;
+    @FXML private TableColumn<CheckoutReservation, String> studentColumn;
+    @FXML private TableColumn<CheckoutReservation, String> equipmentColumn;
+    @FXML private TableColumn<CheckoutReservation, String> startColumn;
+    @FXML private TableColumn<CheckoutReservation, String> endColumn;
+    @FXML private TableColumn<CheckoutReservation, String> purposeColumn;
+    @FXML private TableColumn<CheckoutReservation, String> statusColumn;
+    @FXML private Label detail;
+    @FXML private TextArea note;
+    @FXML private Button approveButton;
+    @FXML private Button rejectButton;
+    @FXML private Button checkoutButton;
+    @FXML private Button returnButton;
+
+    // Development identity. Pass the authenticated administrator name when login is ready.
+    private final CheckoutService service = new CheckoutService("admin_demo");
+    private List<CheckoutReservation> allReservations = List.of();
+    private boolean busy;
+
+    @FXML
+    private void initialize() {
+        idColumn.setCellValueFactory(c -> text(c.getValue().id()));
+        studentColumn.setCellValueFactory(c -> text(c.getValue().studentName()));
+        equipmentColumn.setCellValueFactory(c -> text(c.getValue().equipmentLabel()));
+        startColumn.setCellValueFactory(c -> text(c.getValue().start().format(DISPLAY_TIME)));
+        endColumn.setCellValueFactory(c -> text(c.getValue().end().format(DISPLAY_TIME)));
+        purposeColumn.setCellValueFactory(c -> text(c.getValue().purpose()));
+        statusColumn.setCellValueFactory(c -> text(c.getValue().statusText()));
+
+        filter.getItems().setAll(Filter.values());
+        filter.setValue(Filter.ALL);
+        filter.valueProperty().addListener((observable, previous, current) -> applyFilter(null));
+        reservations.getSelectionModel().selectedItemProperty().addListener(
+                (observable, previous, current) -> updateSelection());
+        reservations.setPlaceholder(new Label("当前筛选下没有预约记录。"));
+        refresh();
+    }
+
+    @FXML
+    private void refresh() {
+        Long selectedId = selectedId();
+        execute(service::load, list -> {
+            allReservations = list;
+            applyFilter(selectedId);
+            result.setText("数据已刷新。共 " + list.size() + " 条借用记录。");
+        }, "读取审批与借还数据失败。");
+    }
+
+    @FXML
+    private void approve() {
+        review(true);
+    }
+
+    @FXML
+    private void reject() {
+        review(false);
+    }
+
+    private void review(boolean approve) {
+        CheckoutReservation selected = selectedReservation();
+        if (selected == null || selected.status() != ReservationStatus.PENDING) {
+            result.setText("请选择一条待审批申请。");
+            return;
+        }
+        try {
+            CheckoutService.reviewNote(note.getText());
+        } catch (IllegalArgumentException ex) {
+            result.setText(ex.getMessage());
+            return;
+        }
+        execute(() -> {
+            if (approve) {
+                service.approve(selected.id(), note.getText());
+            } else {
+                service.reject(selected.id(), note.getText());
+            }
+            return selected.id();
+        }, id -> {
+            note.clear();
+            reload((approve ? "申请 #" + id + " 已批准，已占用借用时段。"
+                    : "申请 #" + id + " 已拒绝，时段未占用。") + " ");
+        }, approve ? "批准结果未确认，请刷新后核对状态。"
+                : "拒绝结果未确认，请刷新后核对状态。");
+    }
+
+    @FXML
+    private void checkOut() {
+        CheckoutReservation selected = selectedReservation();
+        if (selected == null || selected.status() != ReservationStatus.APPROVED) {
+            result.setText("请选择一条已批准且尚未领用的申请。");
+            return;
+        }
+        execute(() -> {
+            service.checkOut(selected.id());
+            return selected.id();
+        }, id -> {
+            note.clear();
+            reload("申请 #" + id + " 已登记领用，归还后请做验收。 ");
+        }, "领用结果未确认，请刷新后核对状态。");
+    }
+
+    @FXML
+    private void returnEquipment() {
+        CheckoutReservation selected = selectedReservation();
+        if (selected == null || selected.status() != ReservationStatus.CHECKED_OUT) {
+            result.setText("请选择一条已领用且尚未归还的申请。");
+            return;
+        }
+        try {
+            CheckoutService.returnNote(note.getText());
+        } catch (IllegalArgumentException ex) {
+            result.setText(ex.getMessage());
+            return;
+        }
+        execute(() -> {
+            service.returnEquipment(selected.id(), note.getText());
+            return selected.id();
+        }, id -> {
+            note.clear();
+            reload("申请 #" + id + " 已归还验收，记录已保留在借还历史中。 ");
+        }, "归还结果未确认，请刷新后核对状态。");
+    }
+
+    private void reload(String message) {
+        Long selectedId = selectedId();
+        execute(service::load, list -> {
+            allReservations = list;
+            applyFilter(selectedId);
+            result.setText(message + "当前共 " + list.size() + " 条记录。");
+        }, "刷新借还记录失败。");
+    }
+
+    private void applyFilter(Long keepSelectedId) {
+        Filter selectedFilter = filter.getValue() == null ? Filter.ALL : filter.getValue();
+        List<CheckoutReservation> visible = allReservations.stream()
+                .filter(item -> selectedFilter.matches(item.status()))
+                .toList();
+        reservations.getItems().setAll(visible);
+        if (keepSelectedId != null) {
+            visible.stream().filter(item -> item.id() == keepSelectedId).findFirst()
+                    .ifPresent(item -> reservations.getSelectionModel().select(item));
+        }
+        updateSelection();
+    }
+
+    private void updateSelection() {
+        CheckoutReservation selected = selectedReservation();
+        if (selected == null) {
+            detail.setText("选择一条记录查看审批、领用和归还信息。");
+        } else {
+            detail.setText("编号 #" + selected.id() + " · " + selected.studentName()
+                    + " · " + selected.equipmentLabel()
+                    + "（器材" + selected.equipmentStatusText() + "）\n"
+                    + "借用 " + selected.start().format(DISPLAY_TIME) + " 至 "
+                    + selected.end().format(DISPLAY_TIME)
+                    + " · 审批 " + timeOrDash(selected.reviewedAt())
+                    + " · 领用 " + timeOrDash(selected.checkedOutAt())
+                    + " · 归还 " + timeOrDash(selected.returnedAt())
+                    + noteText("审批备注", selected.reviewNote())
+                    + noteText("归还验收", selected.returnNote()));
+        }
+
+        boolean pending = selected != null && selected.status() == ReservationStatus.PENDING;
+        boolean approved = selected != null && selected.status() == ReservationStatus.APPROVED;
+        boolean checkedOut = selected != null && selected.status() == ReservationStatus.CHECKED_OUT;
+        approveButton.setDisable(busy || !pending);
+        rejectButton.setDisable(busy || !pending);
+        checkoutButton.setDisable(busy || !approved);
+        returnButton.setDisable(busy || !checkedOut);
+        note.setDisable(busy || !(pending || checkedOut));
+        refreshButton.setDisable(busy);
+        filter.setDisable(busy);
+        reservations.setDisable(busy);
+        note.setPromptText(checkedOut
+                ? "归还验收结果（必填，最多 1000 字），例如电池、存储卡、充电器齐全，机身有轻微划痕"
+                : "审批备注（可选，最多 500 字），拒绝时建议写明原因");
+    }
+
+    private CheckoutReservation selectedReservation() {
+        return reservations.getSelectionModel().getSelectedItem();
+    }
+
+    private Long selectedId() {
+        CheckoutReservation selected = selectedReservation();
+        return selected == null ? null : selected.id();
+    }
+
+    private <T> void execute(Callable<T> operation, Consumer<T> onSuccess, String failurePrefix) {
+        if (busy) {
+            return;
+        }
+        busy = true;
+        updateSelection();
+        result.setText("正在连接数据库并处理，请稍候…");
+        Task<T> task = new Task<>() {
+            @Override
+            protected T call() throws Exception {
+                return operation.call();
+            }
+        };
+        task.setOnSucceeded(event -> {
+            busy = false;
+            onSuccess.accept(task.getValue());
+        });
+        task.setOnFailed(event -> {
+            busy = false;
+            updateSelection();
+            result.setText(failurePrefix + " " + friendlyMessage(task.getException()));
+        });
+        Thread worker = new Thread(task, "checkout-database");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private static ReadOnlyStringWrapper text(Object value) {
+        return new ReadOnlyStringWrapper(String.valueOf(value));
+    }
+
+    private static String timeOrDash(LocalDateTime value) {
+        return value == null ? "—" : value.format(DISPLAY_TIME);
+    }
+
+    private static String noteText(String label, String value) {
+        return value == null || value.isBlank() ? "" : " · " + label + "：" + value;
+    }
+
+    private static String friendlyMessage(Throwable throwable) {
+        Throwable root = throwable;
+        while (root != null && root.getCause() != null && root.getCause() != root) {
+            root = root.getCause();
+        }
+        if (root == null) {
+            return "未知错误";
+        }
+        String message = root.getMessage();
+        return message == null || message.isBlank() ? root.getClass().getSimpleName() : message;
+    }
 }
