@@ -1,10 +1,45 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<?import javafx.scene.control.Label?>
-<?import javafx.scene.layout.VBox?>
 <?import javafx.geometry.Insets?>
-<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="cn.edu.camera.checkout.CheckoutController" spacing="16">
-  <padding><Insets top="20" right="24" bottom="20" left="24"/></padding>
-  <Label text="审批与借还 · 3 号模块" style="-fx-font-size: 22px; -fx-font-weight: bold;"/>
-  <Label text="开发任务：待审批列表、审批冲突检查、领用登记、归还验收。" wrapText="true"/>
-  <Label text="此处是已接入主窗口的模块入口，具体业务功能由对应成员实现。" wrapText="true"/>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="cn.edu.camera.checkout.CheckoutController" spacing="10">
+  <padding><Insets top="12" right="20" bottom="16" left="20"/></padding>
+
+  <Label text="审批、领用与归还" style="-fx-font-size: 22px; -fx-font-weight: bold;"/>
+  <Label text="联调身份 · admin_demo　批准后占用时段；领用和归还记录实际操作时间"
+         wrapText="true"/>
+
+  <HBox spacing="10" alignment="CENTER_LEFT">
+    <Label text="显示"/>
+    <ComboBox fx:id="filter" prefWidth="190"/>
+    <Button fx:id="refreshButton" text="刷新" onAction="#refresh"/>
+    <Label fx:id="result" text="正在读取审批与借还数据…" wrapText="true"
+           HBox.hgrow="ALWAYS"/>
+  </HBox>
+
+  <TableView fx:id="reservations" VBox.vgrow="ALWAYS" prefHeight="300">
+    <columns>
+      <TableColumn fx:id="idColumn" text="编号" prefWidth="55"/>
+      <TableColumn fx:id="studentColumn" text="学生" prefWidth="85"/>
+      <TableColumn fx:id="equipmentColumn" text="器材" prefWidth="175"/>
+      <TableColumn fx:id="startColumn" text="借出" prefWidth="125"/>
+      <TableColumn fx:id="endColumn" text="归还" prefWidth="125"/>
+      <TableColumn fx:id="purposeColumn" text="用途" prefWidth="210"/>
+      <TableColumn fx:id="statusColumn" text="状态" prefWidth="120"/>
+    </columns>
+  </TableView>
+
+  <Label fx:id="detail" wrapText="true" minHeight="46"
+         style="-fx-background-color: #f4f6f8; -fx-padding: 8; -fx-border-color: #d9dee3;"/>
+
+  <Label text="审批备注 / 归还验收"/>
+  <TextArea fx:id="note" prefRowCount="2" wrapText="true"/>
+
+  <HBox spacing="10" alignment="CENTER_LEFT">
+    <Button fx:id="approveButton" text="批准申请" onAction="#approve" disable="true"/>
+    <Button fx:id="rejectButton" text="拒绝申请" onAction="#reject" disable="true"/>
+    <Button fx:id="checkoutButton" text="登记领用" onAction="#checkOut" disable="true"/>
+    <Button fx:id="returnButton" text="归还验收" onAction="#returnEquipment" disable="true"/>
+  </HBox>
 </VBox>
