@@ -5,13 +5,14 @@
 ## 当前完成情况
 
 - 可启动的 JavaFX 主窗口，四个独立 FXML 页面及控制器。
-- 学生预约页的时间区间检查示例，支持首尾相接与跨日判断。
+- 学生预约页支持读取器材、提交待审批申请、查看个人记录、取消申请和检查数据库时段冲突。
 - 共用预约状态、器材状态、MySQL 连接工具。
 - 建表脚本、两条演示身份、两台同型号相机及一件三脚架。
 - 时间规则测试，以及需要桌面环境的 FXML 加载测试。
 
-后续由各成员实现器材 CRUD、预约持久化、审批借还、故障换机和登录权限。
-当前导航用于开发联调。学生预约页的数据是明确标注的时间示例。
+后续由各成员实现器材 CRUD、审批借还、故障换机和登录权限。
+当前导航用于开发联调。学生预约页明确使用 student_demo 演示身份，数据读写真实 MySQL。
+学生预约模块的接口与测试说明见 [学生预约模块说明](docs/学生预约模块说明.md)。
 
 ## 先启动界面
 
@@ -36,7 +37,7 @@ Maven 自动下载 JavaFX 依赖，本项目已固定 JavaFX 21.0.5 与 Maven 3.
 
 每个人使用自己的测试数据库。001 脚本用于空库的首次建表，后续结构变更新增编号脚本。
 复制 config/db.example.properties 为 config/db.properties，填入本机 MySQL 用户、密码和地址。
-示例中的 camera_app 是待填写的用户名示例，需要替换为已有的数据库账户。
+组员可将示例中的 camera_app 替换为自己已有的数据库账户。
 本地 db.properties 已由 .gitignore 排除。仓库保留可共享的配置示例。
 
 从项目根目录检查连接和器材表：
@@ -61,8 +62,8 @@ FXML 位于 src/main/resources，Java 代码位于 src/main/java。
 业务类和 SQL 读写类放入各自包中。共享规则在 common，状态枚举在 model。
 
 2 号可以从 BookingController 和 booking.fxml 开始，复用 common/TimeWindow。
-下一步先读取 equipment，再将预约写成 PENDING，并按 student_id 展示“我的预约”。
-数据库冲突查询需要由 2 号继续实现，供 3、4 号在事务中调用。
+当前已读取 equipment、将申请写成 PENDING，并按 student_id 展示“我的预约”。
+BookingRepository.hasConflict 提供数据库冲突查询，供 3、4 号按协作约定在事务中调用。
 
 详细状态、接口、事务及 Git 约定见 [协作与接口约定](docs/协作与接口约定.md)。
 

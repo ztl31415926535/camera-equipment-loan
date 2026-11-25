@@ -2,17 +2,38 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.geometry.Insets?>
-<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="cn.edu.camera.booking.BookingController" spacing="16">
-  <padding><Insets top="20" right="24" bottom="20" left="24"/></padding>
-  <Label text="学生预约 · 2 号模块" style="-fx-font-size: 22px; -fx-font-weight: bold;"/>
-  <Label text="先完成器材选择、提交申请和我的预约。当前提供共用时间规则的演示入口。" wrapText="true"/>
-  <Label text="示例中已有一笔开始日期当天 14:00–16:00 的预约。填写时段后可以检查是否重叠。" wrapText="true"/>
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="cn.edu.camera.booking.BookingController" spacing="12">
+  <padding><Insets top="12" right="24" bottom="16" left="24"/></padding>
+  <Label text="学生预约" style="-fx-font-size: 22px; -fx-font-weight: bold;"/>
+  <Label text="联调身份 · student_demo（演示学生）    审批通过后占用借用时段" wrapText="true"/>
+  <VBox fx:id="form" spacing="10">
+    <HBox spacing="12" alignment="CENTER_LEFT">
+      <Label text="选择器材"/><ComboBox fx:id="equipment" promptText="请选择器材" maxWidth="1.7976931348623157E308" HBox.hgrow="ALWAYS"/>
+    </HBox>
+    <HBox spacing="10" alignment="CENTER_LEFT">
+      <Label text="借出"/><DatePicker fx:id="startDate" prefWidth="160"/><TextField fx:id="startTime" text="14:00" prefWidth="75"/>
+      <Label text="归还"/><DatePicker fx:id="endDate" prefWidth="160"/><TextField fx:id="endTime" text="16:00" prefWidth="75"/>
+    </HBox>
+    <TextArea fx:id="purpose" promptText="借用用途，例如学院活动拍摄（最多 500 字）" prefRowCount="2" wrapText="true"/>
+    <HBox spacing="12">
+      <Button text="检查时段" onAction="#checkTime"/>
+      <Button text="提交申请" onAction="#submit" defaultButton="true"/>
+    </HBox>
+  </VBox>
+  <Label fx:id="result" text="准备连接数据库…" wrapText="true" minHeight="42"/>
   <HBox spacing="12" alignment="CENTER_LEFT">
-    <Label text="借出"/><DatePicker fx:id="startDate"/><TextField fx:id="startTime" text="14:30" prefWidth="90"/>
+    <Label text="我的预约" style="-fx-font-size: 18px; -fx-font-weight: bold;"/>
+    <Button fx:id="refreshButton" text="刷新器材和预约" onAction="#refresh"/>
+    <Button fx:id="cancelButton" text="取消选中的待审批申请" onAction="#cancel" disable="true"/>
   </HBox>
-  <HBox spacing="12" alignment="CENTER_LEFT">
-    <Label text="归还"/><DatePicker fx:id="endDate"/><TextField fx:id="endTime" text="16:30" prefWidth="90"/>
-  </HBox>
-  <Button text="检查示例时段" onAction="#checkTime"/>
-  <Label fx:id="result" text="示例数据只用于时间规则演示，预约提交功能待开发。" wrapText="true"/>
+  <TableView fx:id="bookings" VBox.vgrow="ALWAYS" prefHeight="220">
+    <columns>
+      <TableColumn fx:id="idColumn" text="编号" prefWidth="50"/>
+      <TableColumn fx:id="equipmentColumn" text="器材" prefWidth="180"/>
+      <TableColumn fx:id="startColumn" text="借出" prefWidth="145"/>
+      <TableColumn fx:id="endColumn" text="归还" prefWidth="145"/>
+      <TableColumn fx:id="purposeColumn" text="用途" prefWidth="270"/>
+      <TableColumn fx:id="statusColumn" text="状态" prefWidth="90"/>
+    </columns>
+  </TableView>
 </VBox>
