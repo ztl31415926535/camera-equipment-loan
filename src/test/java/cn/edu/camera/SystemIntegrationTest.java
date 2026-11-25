@@ -1,0 +1,103 @@
+package cn.edu.camera;
+
+import cn.edu.camera.auth.*;
+import cn.edu.camera.booking.*;
+import cn.edu.camera.checkout.*;
+import cn.edu.camera.common.TimeWindow;
+import cn.edu.camera.equipment.*;
+import cn.edu.camera.replacement.*;
+import cn.edu.camera.model.*;
+import java.time.LocalDateTime;
+import java.util.concurrent.*;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import static org.junit.jupiter.api.Assertions.*;
+
+@EnabledIfSystemProperty(named="mysqlIntegration", matches="true")
+class SystemIntegrationTest {
+    private TimeWindow slot(int day) {var s=LocalDateTime.now().plusDays(day);return new TimeWindow(s,s.plusHours(2));}
+    private CheckoutService checkout(TestDatabase db) {return new CheckoutService("admin_demo",db::open,new CheckoutRepository());}
+    private ReplacementService replacement(TestDatabase db,String name) {return new ReplacementService(name,db::open,new ReplacementRepository());}
+    private EquipmentService equipment(TestDatabase db,String name) {return new EquipmentService(new EquipmentRepository(name,db::open));}
+
+    @Test void loginEquipmentBookingCheckoutAndReturn() throws Exception {
+        try(var db=new TestDatabase()) {
+            var auth=new AuthService(db::open);
+            char[] secret="Student@123".toCharArray();
+            assertFalse(auth.login("student_demo",secret).isAdmin());
+            assertEquals('\0',secret[0]);
+            assertTrue(auth.login("admin_demo","Admin@123".toCharArray()).isAdmin());
+            assertThrows(IllegalArgumentException.class,()->auth.login("student_demo","wrong".toCharArray()));
+            assertThrows(IllegalArgumentException.class,()->auth.login("' OR 1=1 --","wrong".toCharArray()));
+            var equipment=equipment(db,"admin_demo");
+            long camera=equipment.create("FLOW-01","流程测试相机","CAMERA","FLOW",EquipmentStatus.AVAILABLE,"");
+            equipment.update(camera,"FLOW-01","流程测试相机二","CAMERA","FLOW",EquipmentStatus.AVAILABLE,"校验备注");
+            assertEquals("流程测试相机二",equipment.loadEquipment("FLOW",null).getFirst().name());
+            var booking=new BookingService("student_demo",db::open);
+            long id=booking.submit(camera,slot(1),"学院活动拍摄");
+            var admin=checkout(db);admin.approve(id,"同意借用");admin.checkOut(id);
+            // Adjacent future reservation may be approved but cannot be physically handed out yet.
+            var first=slot(3);long second=booking.submit(camera,first,"第二次拍摄");admin.approve(second,null);
+            assertThrows(IllegalArgumentException.class,()->admin.checkOut(second));
+            admin.returnEquipment(id,"电池和存储卡齐全");admin.checkOut(second);admin.returnEquipment(second,"完好");
+            var returned=booking.load().bookings().stream().filter(r->r.id()==id).findFirst().orElseThrow();
+            assertEquals(ReservationStatus.RETURNED,returned.status());assertEquals("同意借用",returned.reviewNote());
+            assertEquals("电池和存储卡齐全",returned.returnNote());
+            assertThrows(java.sql.SQLException.class,()->equipment.delete(camera));
+            long disposable=equipment.create("DELETE-01","可删除器材","CAMERA","EMPTY",EquipmentStatus.AVAILABLE,"");
+            equipment.delete(disposable);assertTrue(equipment.loadEquipment("DELETE-01",null).isEmpty());
+        }
+    }
+
+    @Test void equipmentFaultStudentConfirmationAndRecovery() throws Exception {
+        try(var db=new TestDatabase()) {
+            var booking=new BookingService("student_demo",db::open);var admin=checkout(db);
+            long old=Long.parseLong(db.value("SELECT id FROM equipment WHERE asset_code='CAM-01'"));
+            long target=Long.parseLong(db.value("SELECT id FROM equipment WHERE asset_code='CAM-02'"));
+            long id=booking.submit(old,slot(1),"故障换机演示");admin.approve(id,null);
+            var equipment=equipment(db,"admin_demo");
+            equipment.update(old,"CAM-01","示例相机一","CAMERA","DEMO-CAMERA",EquipmentStatus.MAINTENANCE,"镜头无法对焦");
+            assertEquals("REPLACEMENT_REQUIRED",db.value("SELECT status FROM reservation WHERE id="+id));
+            assertEquals("镜头无法对焦",db.value("SELECT reason FROM fault_report ORDER BY id DESC LIMIT 1"));
+            assertThrows(IllegalArgumentException.class,()->equipment.update(old,"CAM-01","相机","CAMERA","DEMO-CAMERA",EquipmentStatus.AVAILABLE,"修复"));
+            var student=replacement(db,"student_demo");assertEquals(target,student.candidates(id).getFirst().id());
+            assertThrows(IllegalArgumentException.class,()->replacement(db,"admin_demo").replace(id,old,target,"管理员不能代学生确认"));
+            db.execute("INSERT INTO app_user(username,display_name,role) VALUES('other','其他学生','STUDENT')");
+            assertThrows(IllegalArgumentException.class,()->replacement(db,"other").candidates(id));
+            assertThrows(IllegalArgumentException.class,()->replacement(db,"other").replace(id,old,target,"越权"));
+            assertThrows(IllegalArgumentException.class,()->replacement(db,"student_demo").reportFault(target,"越权登记"));
+            assertThrows(IllegalArgumentException.class,()->equipment(db,"student_demo").loadEquipment(null,null));
+            student.replace(id,old,target,"学生同意更换同型号相机");
+            assertEquals("APPROVED",db.value("SELECT status FROM reservation WHERE id="+id));
+            assertEquals(Long.toString(target),db.value("SELECT equipment_id FROM reservation WHERE id="+id));
+            assertEquals("1",db.value("SELECT COUNT(*) FROM replacement_history WHERE reservation_id="+id));
+            assertThrows(IllegalArgumentException.class,()->student.replace(id,old,target,"重复点击"));
+            equipment.update(old,"CAM-01","示例相机一","CAMERA","DEMO-CAMERA",EquipmentStatus.AVAILABLE,"已修复");
+            admin.checkOut(id);admin.returnEquipment(id,"替代器材验收完好");
+            assertTrue(replacement(db,"admin_demo").history().contains("CAM-01 → CAM-02"));
+        }
+    }
+
+    @Test void concurrentReplacementCannotTakeSameSlotAndCancellationUnblocksRecovery() throws Exception {
+        try(var db=new TestDatabase()) {
+            var e=equipment(db,"admin_demo");var b=new BookingService("student_demo",db::open);var a=checkout(db);
+            long one=e.create("A","相机A","CAMERA","RACE",EquipmentStatus.AVAILABLE,"");
+            long two=e.create("B","相机B","CAMERA","RACE",EquipmentStatus.AVAILABLE,"");
+            long spare=e.create("C","相机C","CAMERA","RACE",EquipmentStatus.AVAILABLE,"");
+            var time=slot(2);long r1=b.submit(one,time,"一"),r2=b.submit(two,time,"二");
+            a.approve(r1,null);a.approve(r2,null);
+            var f=replacement(db,"admin_demo");f.reportFault(one,"故障一");f.reportFault(two,"故障二");
+            var student=replacement(db,"student_demo");var gate=new CountDownLatch(1);
+            try(var pool=Executors.newFixedThreadPool(2)) {
+                Callable<Boolean> first=()->{gate.await();try{student.replace(r1,one,spare,"确认");return true;}catch(IllegalArgumentException ex){return false;}};
+                Callable<Boolean> second=()->{gate.await();try{student.replace(r2,two,spare,"确认");return true;}catch(IllegalArgumentException ex){return false;}};
+                var x=pool.submit(first);var y=pool.submit(second);gate.countDown();
+                assertNotEquals(x.get(20,TimeUnit.SECONDS),y.get(20,TimeUnit.SECONDS));
+            }
+            long waiting=Long.parseLong(db.value("SELECT id FROM reservation WHERE status='REPLACEMENT_REQUIRED'"));
+            assertTrue(student.candidates(waiting).isEmpty());b.cancel(waiting);
+            assertEquals("CANCELLED",db.value("SELECT status FROM reservation WHERE id="+waiting));
+            assertEquals("1",db.value("SELECT COUNT(*) FROM replacement_history"));
+        }
+    }
+}

@@ -44,6 +44,7 @@ public class BookingService {
 
     public long submit(long equipmentId, TimeWindow requested, String purpose) throws SQLException {
         if (requested == null) throw new IllegalArgumentException("请填写借还时间。");
+        if (!requested.end().isAfter(java.time.LocalDateTime.now())) throw new IllegalArgumentException("借用时段已经结束，请选择新的时间。");
         if (purpose == null || purpose.isBlank()) throw new IllegalArgumentException("请填写借用用途。");
         String text = purpose.strip();
         if (text.codePointCount(0, text.length()) > 500) {

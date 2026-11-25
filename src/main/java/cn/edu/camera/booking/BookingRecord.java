@@ -5,7 +5,7 @@ import cn.edu.camera.model.ReservationStatus;
 
 public record BookingRecord(long id, String assetCode, String equipmentName,
                             LocalDateTime start, LocalDateTime end,
-                            String purpose, ReservationStatus status) {
+                            String purpose, ReservationStatus status, String reviewNote, String returnNote) {
     public String statusText() {
         return switch (status) {
             case PENDING -> "待审批";

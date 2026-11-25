@@ -15,7 +15,7 @@ public final class Database {
 
     /** Caller closes the returned connection with try-with-resources. */
     public static Connection openConnection() throws SQLException {
-        Path path = Path.of("config", "db.properties");
+        Path path = Path.of(System.getProperty("camera.db.config", "config/db.properties"));
         Properties properties = new Properties();
         try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
             properties.load(reader);

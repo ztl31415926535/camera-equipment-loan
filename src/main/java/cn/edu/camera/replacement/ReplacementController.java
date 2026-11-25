@@ -19,7 +19,6 @@ public class ReplacementController {
     @FXML private TextArea reason;
     @FXML private Button refreshButton;
     @FXML private Button reportFaultButton;
-    @FXML private Button confirmButton;
     @FXML private Label result;
 
     @FXML private TableView<AffectedReservation> affectedReservations;
@@ -37,7 +36,7 @@ public class ReplacementController {
 
     private static final DateTimeFormatter DISPLAY_TIME =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-    private final ReplacementService service = new ReplacementService("admin_demo");
+    private final ReplacementService service = new ReplacementService(cn.edu.camera.auth.UserSession.current().username());
     private boolean busy;
     private boolean applyingData;
 
@@ -125,31 +124,18 @@ public class ReplacementController {
             candidates.getItems().setAll(items);
             result.setText(items.isEmpty()
                     ? "当前没有同型号且时段不冲突的替代器材。"
-                    : "找到 " + items.size() + " 件可用替代器材，请选择后确认换机。");
+                    : "找到 " + items.size() + " 件可用替代器材，由学生在我的预约中确认。");
         }, "替代器材查询失败。");
     }
 
-    @FXML
-    private void confirmReplacement() {
-        AffectedReservation reservation = affectedReservations.getSelectionModel().getSelectedItem();
-        EquipmentItem candidate = candidates.getSelectionModel().getSelectedItem();
-        if (reservation == null || candidate == null) {
-            result.setText("请先选择受影响预约和替代器材。");
-            return;
-        }
-        try {
-            String faultReason = ReplacementService.requireReason(reason.getText());
-            execute(() -> {
-                service.replace(reservation.id(), reservation.oldEquipmentId(), candidate.id(), faultReason);
-                return null;
-            }, ignored -> {
-                result.setText("预约 #" + reservation.id() + " 已换用 "
-                        + candidate.assetCode() + "，换机历史已保存。");
-                loadSelectedEquipment();
-            }, "换机结果未确认，请刷新后核对预约和历史记录。");
-        } catch (IllegalArgumentException ex) {
-            result.setText(ex.getMessage());
-        }
+    @FXML private void showHistory() {
+        execute(service::history, text -> {
+            var area=new TextArea(text);area.setEditable(false);area.setPrefSize(760,440);
+            var dialog=new javafx.scene.control.Dialog<Void>();dialog.setTitle("故障与换机记录");
+            dialog.getDialogPane().setContent(area);
+            dialog.getDialogPane().getButtonTypes().add(javafx.scene.control.ButtonType.CLOSE);
+            dialog.showAndWait();
+        }, "历史记录读取失败。");
     }
 
     private void applyData(ReplacementService.PageData data, Long selectedEquipmentId) {
@@ -197,11 +183,12 @@ public class ReplacementController {
     }
 
     private void updateActions() {
+        faultyEquipment.setDisable(busy);
+        affectedReservations.setDisable(busy);
+        candidates.setDisable(busy);
+        reason.setDisable(busy);
         refreshButton.setDisable(busy);
         reportFaultButton.setDisable(busy || faultyEquipment.getValue() == null);
-        confirmButton.setDisable(busy
-                || affectedReservations.getSelectionModel().getSelectedItem() == null
-                || candidates.getSelectionModel().getSelectedItem() == null);
     }
 
     private static ReadOnlyStringWrapper text(Object value) {

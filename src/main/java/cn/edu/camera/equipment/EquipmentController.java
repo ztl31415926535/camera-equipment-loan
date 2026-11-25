@@ -47,7 +47,7 @@ public class EquipmentController {
     @FXML private Label summaryLabel;
     @FXML private Label messageLabel;
 
-    private final EquipmentService service = new EquipmentService();
+    private final EquipmentService service = new EquipmentService(cn.edu.camera.auth.UserSession.current().username());
     private boolean loading;
 
     @FXML

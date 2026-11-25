@@ -27,7 +27,7 @@ class ReplacementIntegrationTest {
         String password = credentials.getProperty("password");
         try (var admin = DriverManager.getConnection(server + options, user, password)) {
             try {
-                for (String script : new String[]{"001_schema.sql", "002_demo_data.sql"}) {
+                for (String script : new String[]{"001_schema.sql", "002_demo_data.sql", "004_login_and_faults.sql"}) {
                     String sql = Files.readString(Path.of("database", script))
                             .replaceAll("(?m)^--.*$", "").replace("camera_loan", database);
                     for (String command : sql.split(";")) {
@@ -73,7 +73,7 @@ class ReplacementIntegrationTest {
                 assertEquals(1, page.affected().size());
                 assertEquals(reservationId, page.affected().getFirst().id());
                 assertEquals(newId, service.candidates(reservationId).getFirst().id());
-                service.replace(reservationId, oldId, newId, "镜头无法对焦");
+                new ReplacementService("student_demo", connections, new ReplacementRepository()).replace(reservationId, oldId, newId, "学生确认换机");
 
                 try (var connection = connections.open()) {
                     assertEquals("MAINTENANCE", text(connection,

@@ -36,7 +36,7 @@ public class BookingRepository {
     public List<BookingRecord> myBookings(Connection connection, long studentId) throws SQLException {
         var result = new ArrayList<BookingRecord>();
         try (var query = connection.prepareStatement("""
-                SELECT r.id, e.asset_code, e.name, r.start_at, r.end_at, r.purpose, r.status
+                SELECT r.id, e.asset_code, e.name, r.start_at, r.end_at, r.purpose, r.status, r.review_note, r.return_note
                 FROM reservation r JOIN equipment e ON e.id=r.equipment_id
                 WHERE r.student_id=? ORDER BY r.created_at DESC, r.id DESC
                 """)) {
@@ -45,7 +45,7 @@ public class BookingRepository {
                 while (rows.next()) {
                     result.add(new BookingRecord(rows.getLong(1), rows.getString(2), rows.getString(3),
                             rows.getTimestamp(4).toLocalDateTime(), rows.getTimestamp(5).toLocalDateTime(),
-                            rows.getString(6), ReservationStatus.valueOf(rows.getString(7))));
+                            rows.getString(6), ReservationStatus.valueOf(rows.getString(7)), rows.getString(8), rows.getString(9)));
                 }
             }
         }
@@ -133,7 +133,7 @@ public class BookingRepository {
     public void cancel(Connection connection, long studentId, long reservationId) throws SQLException {
         try (var query = connection.prepareStatement("""
                 UPDATE reservation SET status='CANCELLED'
-                WHERE id=? AND student_id=? AND status='PENDING'
+                WHERE id=? AND student_id=? AND status IN ('PENDING','REPLACEMENT_REQUIRED')
                 """)) {
             query.setLong(1, reservationId);
             query.setLong(2, studentId);

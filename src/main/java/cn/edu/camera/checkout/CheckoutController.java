@@ -72,8 +72,8 @@ public class CheckoutController {
     @FXML private Button checkoutButton;
     @FXML private Button returnButton;
 
-    // Development identity. Pass the authenticated administrator name when login is ready.
-    private final CheckoutService service = new CheckoutService("admin_demo");
+    // Capture the authenticated identity for this page and its background tasks.
+    private final CheckoutService service = new CheckoutService(cn.edu.camera.auth.UserSession.current().username());
     private List<CheckoutReservation> allReservations = List.of();
     private boolean busy;
 
@@ -128,11 +128,12 @@ public class CheckoutController {
             result.setText(ex.getMessage());
             return;
         }
+        String reviewText = note.getText();
         execute(() -> {
             if (approve) {
-                service.approve(selected.id(), note.getText());
+                service.approve(selected.id(), reviewText);
             } else {
-                service.reject(selected.id(), note.getText());
+                service.reject(selected.id(), reviewText);
             }
             return selected.id();
         }, id -> {
@@ -172,8 +173,9 @@ public class CheckoutController {
             result.setText(ex.getMessage());
             return;
         }
+        String acceptanceText=note.getText();
         execute(() -> {
-            service.returnEquipment(selected.id(), note.getText());
+            service.returnEquipment(selected.id(), acceptanceText);
             return selected.id();
         }, id -> {
             note.clear();

@@ -6,13 +6,13 @@
       fx:controller="cn.edu.camera.replacement.ReplacementController" spacing="10">
   <padding><Insets top="12" right="20" bottom="16" left="20"/></padding>
   <Label text="故障换机" style="-fx-font-size: 22px; -fx-font-weight: bold;"/>
-  <Label text="联调身份 · admin_demo　自动换机范围：已批准但尚未领用的预约" wrapText="true"/>
+  <Label text="登记故障后，学生可在我的预约中确认同型号替代器材。已领用的器材故障请先人工回收并登记归还。" wrapText="true"/>
 
   <HBox spacing="10" alignment="CENTER_LEFT">
     <Label text="故障器材"/>
     <ComboBox fx:id="faultyEquipment" promptText="请选择器材"
               maxWidth="1.7976931348623157E308" HBox.hgrow="ALWAYS"/>
-    <Button fx:id="refreshButton" text="刷新" onAction="#refresh"/>
+    <Button fx:id="refreshButton" text="刷新" onAction="#refresh"/><Button text="查看故障与换机记录" onAction="#showHistory"/>
   </HBox>
   <TextArea fx:id="reason" promptText="填写故障原因或换机说明（最多 500 字）"
             prefRowCount="2" wrapText="true"/>
@@ -46,8 +46,7 @@
             <TableColumn fx:id="candidateModelColumn" text="型号" prefWidth="120"/>
           </columns>
         </TableView>
-        <Button fx:id="confirmButton" text="确认换机" onAction="#confirmReplacement"
-                disable="true" maxWidth="1.7976931348623157E308"/>
+        <Label text="学生登录后，在我的预约中选择并确认替代器材。" wrapText="true"/>
       </VBox>
     </items>
   </SplitPane>

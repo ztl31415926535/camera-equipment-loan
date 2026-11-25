@@ -5,7 +5,7 @@
 <VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="cn.edu.camera.booking.BookingController" spacing="12">
   <padding><Insets top="12" right="24" bottom="16" left="24"/></padding>
   <Label text="学生预约" style="-fx-font-size: 22px; -fx-font-weight: bold;"/>
-  <Label text="联调身份 · student_demo（演示学生）    审批通过后占用借用时段" wrapText="true"/>
+  <Label text="审批通过后占用借用时段。器材故障时，可在我的预约中确认替代器材。" wrapText="true"/>
   <VBox fx:id="form" spacing="10">
     <HBox spacing="12" alignment="CENTER_LEFT">
       <Label text="选择器材"/><ComboBox fx:id="equipment" promptText="请选择器材" maxWidth="1.7976931348623157E308" HBox.hgrow="ALWAYS"/>
@@ -24,8 +24,9 @@
   <HBox spacing="12" alignment="CENTER_LEFT">
     <Label text="我的预约" style="-fx-font-size: 18px; -fx-font-weight: bold;"/>
     <Button fx:id="refreshButton" text="刷新器材和预约" onAction="#refresh"/>
-    <Button fx:id="cancelButton" text="取消选中的待审批申请" onAction="#cancel" disable="true"/>
+    <Button fx:id="cancelButton" text="取消申请" onAction="#cancel" disable="true"/>
   </HBox>
+  <Button fx:id="replacementButton" text="为选中的待换机预约选择替代器材" onAction="#replaceEquipment" disable="true"/>
   <TableView fx:id="bookings" VBox.vgrow="ALWAYS" prefHeight="220">
     <columns>
       <TableColumn fx:id="idColumn" text="编号" prefWidth="50"/>
@@ -36,4 +37,5 @@
       <TableColumn fx:id="statusColumn" text="状态" prefWidth="90"/>
     </columns>
   </TableView>
+  <Label fx:id="detail" wrapText="true"/>
 </VBox>

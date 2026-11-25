@@ -123,28 +123,8 @@ public class CheckoutRepository {
      */
     public boolean hasConflict(Connection connection, long equipmentId, TimeWindow requested,
                                Long excludedReservationId) throws SQLException {
-        String sql = """
-                SELECT id FROM reservation
-                WHERE equipment_id=?
-                  AND ((status IN ('APPROVED','CHECKED_OUT')
-                        AND start_at < ? AND end_at > ?)
-                       OR (status='CHECKED_OUT' AND end_at <= CURRENT_TIMESTAMP))
-                """;
-        if (excludedReservationId != null) {
-            sql += " AND id <> ?";
-        }
-        sql += " LIMIT 1 FOR UPDATE";
-        try (var query = connection.prepareStatement(sql)) {
-            query.setLong(1, equipmentId);
-            query.setTimestamp(2, Timestamp.valueOf(requested.end()));
-            query.setTimestamp(3, Timestamp.valueOf(requested.start()));
-            if (excludedReservationId != null) {
-                query.setLong(4, excludedReservationId);
-            }
-            try (var rows = query.executeQuery()) {
-                return rows.next();
-            }
-        }
+        return new cn.edu.camera.booking.BookingRepository()
+                .hasConflict(connection, equipmentId, requested, excludedReservationId);
     }
 
     public void approve(Connection connection, long reservationId, long adminId, String note)

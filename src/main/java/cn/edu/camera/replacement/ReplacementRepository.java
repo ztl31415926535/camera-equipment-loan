@@ -41,6 +41,39 @@ public class ReplacementRepository {
         }
     }
 
+    /** Caller already holds the equipment lock. Persist fault and affected states atomically. */
+    public void reportFaultLocked(Connection c, long equipmentId, long operatorId, String reason) throws SQLException {
+        markMaintenance(c,equipmentId);
+        lockApprovedReservations(c,equipmentId);
+        flagApprovedReservations(c,equipmentId);
+        try(var q=c.prepareStatement("INSERT INTO fault_report(equipment_id,operator_id,reason) VALUES (?,?,?)")) {
+            q.setLong(1,equipmentId);q.setLong(2,operatorId);q.setString(3,reason);q.executeUpdate();
+        }
+    }
+
+    public String history(Connection c) throws SQLException {
+        var text=new StringBuilder();
+        try(var q=c.prepareStatement("""
+            SELECT f.created_at,e.asset_code,f.reason FROM fault_report f
+            JOIN equipment e ON e.id=f.equipment_id ORDER BY f.id DESC LIMIT 10
+            """);var r=q.executeQuery()) {
+            while(r.next()) text.append(r.getString(1)).append(" · ").append(r.getString(2))
+                .append(" · ").append(r.getString(3)).append("\n");
+        }
+        text.append("\n最近换机记录\n");
+        try(var q=c.prepareStatement("""
+            SELECT h.reservation_id,o.asset_code,n.asset_code,u.display_name,h.created_at
+            FROM replacement_history h JOIN equipment o ON o.id=h.old_equipment_id
+            JOIN equipment n ON n.id=h.new_equipment_id JOIN app_user u ON u.id=h.operator_id
+            ORDER BY h.id DESC LIMIT 10
+            """);var r=q.executeQuery()) {
+            while(r.next()) text.append("预约 #").append(r.getLong(1)).append(" · ")
+                .append(r.getString(2)).append(" → ").append(r.getString(3)).append(" · ")
+                .append(r.getString(4)).append(" · ").append(r.getString(5)).append("\n");
+        }
+        return text.toString();
+    }
+
     public void markMaintenance(Connection connection, long equipmentId) throws SQLException {
         try (var update = connection.prepareStatement("""
                 UPDATE equipment SET status='MAINTENANCE'
@@ -174,34 +207,11 @@ public class ReplacementRepository {
         return result;
     }
 
-    /**
-     * TODO(team-integration): after feat/student-booking is merged, delegate to
-     * BookingRepository.hasConflict on the same Connection instead of maintaining
-     * the identical query in two modules.
-     */
+    /** Delegate to member 2 shared conflict rule on the same transaction. */
     public boolean hasConflict(Connection connection, long equipmentId, TimeWindow requested,
                                Long excludedReservationId) throws SQLException {
-        String sql = """
-                SELECT id FROM reservation
-                WHERE equipment_id=?
-                  AND ((status IN ('APPROVED','CHECKED_OUT') AND start_at < ? AND end_at > ?)
-                       OR (status='CHECKED_OUT' AND end_at <= CURRENT_TIMESTAMP))
-                """;
-        if (excludedReservationId != null) {
-            sql += " AND id <> ?";
-        }
-        sql += " LIMIT 1 FOR UPDATE";
-        try (var query = connection.prepareStatement(sql)) {
-            query.setLong(1, equipmentId);
-            query.setTimestamp(2, Timestamp.valueOf(requested.end()));
-            query.setTimestamp(3, Timestamp.valueOf(requested.start()));
-            if (excludedReservationId != null) {
-                query.setLong(4, excludedReservationId);
-            }
-            try (var rows = query.executeQuery()) {
-                return rows.next();
-            }
-        }
+        return new cn.edu.camera.booking.BookingRepository()
+                .hasConflict(connection, equipmentId, requested, excludedReservationId);
     }
 
     public long operatorId(Connection connection, String username) throws SQLException {

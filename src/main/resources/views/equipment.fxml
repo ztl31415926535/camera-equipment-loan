@@ -12,8 +12,8 @@
 <VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="cn.edu.camera.equipment.EquipmentController" spacing="12">
   <padding><Insets top="20" right="24" bottom="20" left="24"/></padding>
   <VBox spacing="4">
-    <Label text="器材列表 · 1 号模块" style="-fx-font-size: 22px; -fx-font-weight: bold;"/>
-    <Label text="数据来自 MySQL 的 equipment 表。可按器材编号、名称、类别、型号或备注搜索，并新增、编辑、删除器材。" wrapText="true" style="-fx-text-fill: #555;"/>
+    <Label text="器材管理" style="-fx-font-size: 22px; -fx-font-weight: bold;"/>
+    <Label text="按编号、名称或型号查找器材。编辑为维修状态时，相关预约将自动进入换机流程，请在备注中填写故障原因。" wrapText="true" style="-fx-text-fill: #555;"/>
   </VBox>
   <HBox spacing="8" alignment="CENTER_LEFT">
     <Label text="关键词"/>

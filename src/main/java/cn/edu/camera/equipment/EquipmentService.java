@@ -29,7 +29,9 @@ public final class EquipmentService {
         this(new EquipmentRepository());
     }
 
-    EquipmentService(EquipmentRepository repository) {
+    public EquipmentService(String username) { this(new EquipmentRepository(username, cn.edu.camera.common.Database::openConnection)); }
+
+    public EquipmentService(EquipmentRepository repository) {
         this.repository = Objects.requireNonNull(repository, "repository");
     }
 

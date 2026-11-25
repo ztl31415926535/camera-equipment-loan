@@ -7,17 +7,13 @@ import javafx.scene.Scene;
 import javafx.stage.Stage;
 
 public class CameraLoanApp extends Application {
-    @Override
-    public void start(Stage stage) throws Exception {
-        Parent root = FXMLLoader.load(CameraLoanApp.class.getResource("/views/main.fxml"));
+    public static void show(Stage stage, String page) throws Exception {
+        Parent root=FXMLLoader.load(CameraLoanApp.class.getResource("/views/"+page+".fxml"));
+        Scene scene=new Scene(root,1180,800);
+        scene.getStylesheets().add(CameraLoanApp.class.getResource("/styles/app.css").toExternalForm());
         stage.setTitle("学院摄影器材预约与借还系统");
-        stage.setScene(new Scene(root, 1000, 700));
-        stage.setMinWidth(850);
-        stage.setMinHeight(600);
-        stage.show();
+        stage.setScene(scene); stage.setMinWidth(1080); stage.setMinHeight(740); stage.show();
     }
-
-    public static void main(String[] args) {
-        launch(args);
-    }
+    @Override public void start(Stage stage) throws Exception { show(stage,"login"); }
+    public static void main(String[] args) { launch(args); }
 }

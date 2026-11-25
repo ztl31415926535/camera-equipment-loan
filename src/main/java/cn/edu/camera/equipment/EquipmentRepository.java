@@ -16,6 +16,18 @@ import java.util.Locale;
  * 所有条件都用 PreparedStatement 绑定，关键词中的 LIKE 通配符会被转义。
  */
 public final class EquipmentRepository {
+    @FunctionalInterface public interface Connections { Connection open() throws SQLException; }
+    private final String username;
+    private final Connections connections;
+    public EquipmentRepository() { this(null,Database::openConnection); }
+    public EquipmentRepository(String username, Connections connections) { this.username=username;this.connections=connections; }
+    private String actor() { return username==null?cn.edu.camera.auth.UserSession.current().username():username; }
+    private Connection open() throws SQLException {
+        Connection c=connections.open();
+        try { cn.edu.camera.auth.AuthService.requireRole(c,actor(),"ADMIN");return c; }
+        catch(SQLException|RuntimeException e) { c.close();throw e; }
+    }
+
 
     private static final String SELECT_COLUMNS = """
             SELECT id, asset_code, name, category, model_code, status, notes, created_at
@@ -65,7 +77,7 @@ public final class EquipmentRepository {
         }
         sql.append(ORDER_BY);
 
-        try (Connection connection = Database.openConnection();
+        try (Connection connection = open();
              PreparedStatement statement = connection.prepareStatement(sql.toString())) {
             for (int i = 0; i < parameters.size(); i++) {
                 statement.setString(i + 1, parameters.get(i));
@@ -87,7 +99,7 @@ public final class EquipmentRepository {
 
     /** 新增器材，返回数据库生成的主键。 */
     public long insert(Equipment equipment) throws SQLException {
-        try (Connection connection = Database.openConnection();
+        try (Connection connection = open();
              PreparedStatement statement = connection.prepareStatement(
                      INSERT_SQL, Statement.RETURN_GENERATED_KEYS)) {
             bindEditableFields(statement, equipment);
@@ -103,19 +115,36 @@ public final class EquipmentRepository {
 
     /** 按主键修改器材；记录不存在时抛出 SQLException，避免界面误报成功。 */
     public void update(Equipment equipment) throws SQLException {
-        try (Connection connection = Database.openConnection();
-             PreparedStatement statement = connection.prepareStatement(UPDATE_SQL)) {
-            bindEditableFields(statement, equipment);
-            statement.setLong(7, equipment.id());
-            if (statement.executeUpdate() == 0) {
-                throw new SQLException("器材不存在或已被其他操作删除，请刷新后重试。");
-            }
+        try(Connection c=open()) {
+            c.setAutoCommit(false);
+            try {
+                var faults=new cn.edu.camera.replacement.ReplacementRepository();
+                var previous=faults.lockEquipment(c,equipment.id());
+                if (equipment.status()!=previous.status()) {
+                    if(equipment.status()==EquipmentStatus.RETIRED || (previous.status()==EquipmentStatus.MAINTENANCE && equipment.status()==EquipmentStatus.AVAILABLE)) {
+                        try(var q=c.prepareStatement("SELECT id FROM reservation WHERE equipment_id=? AND status IN ('APPROVED','CHECKED_OUT','REPLACEMENT_REQUIRED') LIMIT 1 FOR UPDATE")) {
+                            q.setLong(1,equipment.id());try(var r=q.executeQuery()) {
+                                if(r.next()) throw new IllegalArgumentException("请先处理该器材未完成的借用或换机，再恢复正常或退役。");
+                            }
+                        }
+                    }
+                    if(equipment.status()==EquipmentStatus.MAINTENANCE) {
+                        if(equipment.notes().isBlank()) throw new IllegalArgumentException("请在备注中填写故障原因。");
+                        long operator=cn.edu.camera.auth.AuthService.requireRole(c,actor(),"ADMIN");
+                        faults.reportFaultLocked(c,equipment.id(),operator,equipment.notes());
+                    }
+                }
+                try(var q=c.prepareStatement(UPDATE_SQL)) {
+                    bindEditableFields(q,equipment);q.setLong(7,equipment.id());q.executeUpdate();
+                }
+                c.commit();
+            } catch(SQLException|RuntimeException e) { c.rollback();throw e; }
         }
     }
 
     /** 按主键删除器材；有预约或换机记录时由数据库外键拒绝。 */
     public void delete(long id) throws SQLException {
-        try (Connection connection = Database.openConnection();
+        try (Connection connection = open();
              PreparedStatement statement = connection.prepareStatement(DELETE_SQL)) {
             statement.setLong(1, id);
             if (statement.executeUpdate() == 0) {

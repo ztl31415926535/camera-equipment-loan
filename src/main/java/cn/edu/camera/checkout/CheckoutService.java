@@ -27,7 +27,7 @@ public class CheckoutService {
         this(adminUsername, Database::openConnection, new CheckoutRepository());
     }
 
-    CheckoutService(String adminUsername, ConnectionProvider connections,
+    public CheckoutService(String adminUsername, ConnectionProvider connections,
                     CheckoutRepository repository) {
         this.adminUsername = Objects.requireNonNull(adminUsername);
         this.connections = Objects.requireNonNull(connections);
@@ -131,6 +131,10 @@ public class CheckoutService {
                             "该器材仍有逾期未还或时段重叠的借用记录，不能领用；请先处理归还或换机。");
                 }
                 repository.adminId(connection, adminUsername);
+                try(var q=connection.prepareStatement("SELECT id FROM reservation WHERE equipment_id=? AND status='CHECKED_OUT' AND id<>? LIMIT 1 FOR UPDATE")) {
+                    q.setLong(1,current.equipmentId());q.setLong(2,reservationId);
+                    try(var r=q.executeQuery()) { if(r.next()) throw new IllegalArgumentException("该器材仍在他人手中，请先登记归还。"); }
+                }
                 repository.checkOut(connection, reservationId);
                 connection.commit();
             } catch (SQLException | RuntimeException ex) {

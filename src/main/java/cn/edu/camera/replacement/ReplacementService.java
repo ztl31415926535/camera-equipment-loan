@@ -28,7 +28,7 @@ public class ReplacementService {
         this(operatorUsername, Database::openConnection, new ReplacementRepository());
     }
 
-    ReplacementService(String operatorUsername, ConnectionProvider connections,
+    public ReplacementService(String operatorUsername, ConnectionProvider connections,
                        ReplacementRepository repository) {
         this.operatorUsername = Objects.requireNonNull(operatorUsername);
         this.connections = Objects.requireNonNull(connections);
@@ -37,6 +37,7 @@ public class ReplacementService {
 
     public PageData load(Long equipmentId) throws SQLException {
         try (var connection = connections.open()) {
+            repository.operatorId(connection, operatorUsername);
             return new PageData(repository.equipment(connection), equipmentId == null
                     ? List.of() : repository.affected(connection, equipmentId));
         }
@@ -48,15 +49,12 @@ public class ReplacementService {
         try (var connection = connections.open()) {
             connection.setAutoCommit(false);
             try {
+                long adminId = repository.operatorId(connection, operatorUsername);
                 EquipmentItem equipment = repository.lockEquipment(connection, equipmentId);
                 if (equipment.status() == EquipmentStatus.RETIRED) {
                     throw new IllegalArgumentException("已退役器材不能登记换机。");
                 }
-                repository.markMaintenance(connection, equipmentId);
-                repository.lockApprovedReservations(connection, equipmentId);
-                repository.flagApprovedReservations(connection, equipmentId);
-                // TODO(team-integration): if the team adds a dedicated fault table,
-                // persist the fault reason here in the same transaction.
+                repository.reportFaultLocked(connection, equipmentId, adminId, reason.strip());
                 connection.commit();
             } catch (SQLException | RuntimeException ex) {
                 rollback(connection, ex);
@@ -70,6 +68,8 @@ public class ReplacementService {
         requirePositive(reservationId, "预约编号无效。");
         try (var connection = connections.open()) {
             AffectedReservation reservation = repository.reservation(connection, reservationId);
+            requireViewer(connection, reservation);
+            if (!reservation.end().isAfter(java.time.LocalDateTime.now())) throw new IllegalArgumentException("预约时段已结束，请取消该待换机申请后重新预约。");
             if (reservation.status() != ReservationStatus.REPLACEMENT_REQUIRED) {
                 throw new IllegalArgumentException("该预约当前不需要换机，请刷新后查看。");
             }
@@ -112,11 +112,14 @@ public class ReplacementService {
                         || reservation.status() != ReservationStatus.REPLACEMENT_REQUIRED) {
                     throw new IllegalArgumentException("预约已被其他人处理，请刷新后重试。");
                 }
+                long studentId = cn.edu.camera.auth.AuthService.requireRole(connection, operatorUsername, "STUDENT");
+                if (reservation.studentId() != studentId) throw new IllegalArgumentException("只能确认自己的预约换机。");
+                if (!reservation.end().isAfter(java.time.LocalDateTime.now())) throw new IllegalArgumentException("预约时段已结束，不能换机。");
                 TimeWindow requested = new TimeWindow(reservation.start(), reservation.end());
                 if (repository.hasConflict(connection, newEquipmentId, requested, reservationId)) {
                     throw new IllegalArgumentException("替代器材在该时段已有占用或逾期未还记录。");
                 }
-                long operatorId = repository.operatorId(connection, operatorUsername);
+                long operatorId = studentId;
                 repository.complete(connection, reservation, newEquipmentId, operatorId, text);
                 connection.commit();
             } catch (SQLException | RuntimeException ex) {
@@ -124,6 +127,22 @@ public class ReplacementService {
                 throw ex;
             }
         }
+    }
+
+    private void requireViewer(Connection c, AffectedReservation r) throws SQLException {
+        try(var q=c.prepareStatement("SELECT id,role FROM app_user WHERE username=?")) {
+            q.setString(1,operatorUsername);
+            try(var rows=q.executeQuery()) {
+                if(!rows.next() || (!rows.getString(2).equals("ADMIN") && rows.getLong(1)!=r.studentId()))
+                    throw new IllegalArgumentException("无权查看该预约。");
+            }
+        }
+    }
+    public long originalEquipment(long reservationId) throws SQLException {
+        try(var c=connections.open()) { var r=repository.reservation(c,reservationId);requireViewer(c,r);return r.oldEquipmentId(); }
+    }
+    public String history() throws SQLException {
+        try(var c=connections.open()) { repository.operatorId(c,operatorUsername);return repository.history(c); }
     }
 
     static String requireReason(String value) {

@@ -1,0 +1,19 @@
+.root { -fx-font-family: "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; -fx-font-size: 13px; -fx-background-color: #f3f6fa; -fx-text-fill: #182b49; }
+.header { -fx-background-color: white; -fx-border-color: transparent transparent #dce5ee transparent; }
+.title { -fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #173653; }
+.button { -fx-background-color: #e5edf5; -fx-text-fill: #183956; -fx-padding: 9 16; -fx-background-radius: 6; -fx-cursor: hand; }
+.button:hover { -fx-background-color: #cfdeed; }
+.primary, .active-nav { -fx-background-color: #176b80; -fx-text-fill: white; }
+.primary:hover, .active-nav:hover { -fx-background-color: #12576a; }
+.text-field, .text-area, .combo-box, .date-picker { -fx-background-color: white; -fx-border-color: #cbd7e3; -fx-border-radius: 4; }
+.table-view { -fx-background-color: white; -fx-border-color: #dce5ee; }
+.table-view .column-header { -fx-background-color: #eaf0f6; -fx-pref-height: 38; }
+.table-row-cell { -fx-cell-size: 36; }
+.table-row-cell:odd { -fx-background-color: #f7f9fc; }
+.table-row-cell:selected { -fx-background-color: #216f87; }
+.footer { -fx-padding: 10 24; -fx-text-fill: #63778a; }
+.login-background { -fx-background-color: linear-gradient(to bottom right,#e6f2f4,#e9edf6); }
+.login-card { -fx-background-color: white; -fx-background-radius: 16; -fx-effect: dropshadow(gaussian,rgba(25,50,75,0.12),25,0,0,8); }
+.muted { -fx-text-fill: #617588; }
+
+.table-row-cell:selected .text { -fx-fill: white; }

@@ -32,9 +32,12 @@ public class BookingController {
     @FXML private TableColumn<BookingRecord, String> statusColumn;
     @FXML private Button refreshButton;
     @FXML private Button cancelButton;
+    @FXML private Button replacementButton;
+    @FXML private Label detail;
+    private final cn.edu.camera.replacement.ReplacementService replacements = new cn.edu.camera.replacement.ReplacementService(cn.edu.camera.auth.UserSession.current().username());
 
-    // Development identity. Integrate the authenticated student when login is ready.
-    private final BookingService service = new BookingService("student_demo");
+    // Capture the authenticated identity for this page and its background tasks.
+    private final BookingService service = new BookingService(cn.edu.camera.auth.UserSession.current().username());
     private final DateTimeFormatter displayTime = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private boolean busy;
 
@@ -99,8 +102,8 @@ public class BookingController {
 
     @FXML private void cancel() {
         BookingRecord selected = bookings.getSelectionModel().getSelectedItem();
-        if (selected == null || selected.status() != ReservationStatus.PENDING) {
-            result.setText("请选择一条待审批申请。");
+        if (selected == null || (selected.status() != ReservationStatus.PENDING && selected.status() != ReservationStatus.REPLACEMENT_REQUIRED)) {
+            result.setText("请选择待审批或待换机申请。");
             return;
         }
         var dialog = new Alert(Alert.AlertType.CONFIRMATION,
@@ -111,6 +114,21 @@ public class BookingController {
             return selected.id();
         }, id -> refreshWithMessage("申请 #" + id + " 已取消。"), "取消未确认，请刷新查看最新状态。");
     }
+
+    @FXML private void replaceEquipment() {
+        BookingRecord selected=bookings.getSelectionModel().getSelectedItem();
+        if(selected==null || selected.status()!=ReservationStatus.REPLACEMENT_REQUIRED) return;
+        execute(() -> new ReplacementOptions(replacements.originalEquipment(selected.id()),replacements.candidates(selected.id())), data -> {
+            if(data.items().isEmpty()) { result.setText("暂时没有同型号可用器材，可稍后刷新或取消申请。");return; }
+            var dialog=new ChoiceDialog<>(data.items().getFirst(),data.items());
+            dialog.setTitle("确认换机");dialog.setHeaderText("预约 #"+selected.id()+" · 原借还时段保持不变");
+            dialog.setContentText("选择替代器材");
+            dialog.showAndWait().ifPresent(item -> execute(() -> {
+                replacements.replace(selected.id(),data.original(),item.id(),"学生确认同型号故障换机");return null;
+            }, ignored -> refreshWithMessage("换机成功，预约已恢复为已批准。"),"换机失败，请刷新后重试。"));
+        }, "查询替代器材失败。");
+    }
+    private record ReplacementOptions(long original, java.util.List<cn.edu.camera.replacement.EquipmentItem> items) {}
 
     private EquipmentOption selectedEquipment() {
         if (equipment.getValue() == null) throw new IllegalArgumentException("请先选择器材。");
@@ -161,6 +179,9 @@ public class BookingController {
 
     private void updateCancelButton() {
         BookingRecord selected = bookings.getSelectionModel().getSelectedItem();
-        cancelButton.setDisable(busy || selected == null || selected.status() != ReservationStatus.PENDING);
+        cancelButton.setDisable(busy || selected == null || (selected.status() != ReservationStatus.PENDING && selected.status() != ReservationStatus.REPLACEMENT_REQUIRED));
+        replacementButton.setDisable(busy || selected == null || selected.status() != ReservationStatus.REPLACEMENT_REQUIRED);
+        detail.setText(selected==null ? "选中预约可查看审批意见和归还验收。" :
+            "审批意见："+(selected.reviewNote()==null?"暂无":selected.reviewNote())+"　归还验收："+(selected.returnNote()==null?"暂无":selected.returnNote()));
     }
 }
