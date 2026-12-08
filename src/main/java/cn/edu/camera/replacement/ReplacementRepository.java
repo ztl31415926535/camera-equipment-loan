@@ -8,9 +8,13 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /** SQL access for the replacement workflow. Transaction boundaries belong to the service. */
 public class ReplacementRepository {
+    public record UserAccess(long id, String role) {
+    }
+
     public List<EquipmentItem> equipment(Connection connection) throws SQLException {
         var result = new ArrayList<EquipmentItem>();
         try (var query = connection.prepareStatement("""
@@ -214,15 +218,16 @@ public class ReplacementRepository {
                 .hasConflict(connection, equipmentId, requested, excludedReservationId);
     }
 
-    public long operatorId(Connection connection, String username) throws SQLException {
+    public Optional<UserAccess> findUserAccess(Connection connection, String username)
+            throws SQLException {
         try (var query = connection.prepareStatement(
-                "SELECT id FROM app_user WHERE username=? AND role='ADMIN'")) {
+                "SELECT id, role FROM app_user WHERE username=?")) {
             query.setString(1, username);
             try (var rows = query.executeQuery()) {
                 if (!rows.next()) {
-                    throw new IllegalArgumentException("管理员身份不存在，请导入演示数据或检查当前账号。");
+                    return Optional.empty();
                 }
-                return rows.getLong(1);
+                return Optional.of(new UserAccess(rows.getLong("id"), rows.getString("role")));
             }
         }
     }
