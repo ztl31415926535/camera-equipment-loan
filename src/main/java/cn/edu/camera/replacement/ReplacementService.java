@@ -37,7 +37,7 @@ public class ReplacementService {
 
     public PageData load(Long equipmentId) throws SQLException {
         try (var connection = connections.open()) {
-            repository.operatorId(connection, operatorUsername);
+            requireAdmin(connection);
             return new PageData(repository.equipment(connection), equipmentId == null
                     ? List.of() : repository.affected(connection, equipmentId));
         }
@@ -49,7 +49,7 @@ public class ReplacementService {
         try (var connection = connections.open()) {
             connection.setAutoCommit(false);
             try {
-                long adminId = repository.operatorId(connection, operatorUsername);
+                long adminId = requireAdmin(connection);
                 EquipmentItem equipment = repository.lockEquipment(connection, equipmentId);
                 if (equipment.status() == EquipmentStatus.RETIRED) {
                     throw new IllegalArgumentException("已退役器材不能登记换机。");
@@ -130,19 +130,30 @@ public class ReplacementService {
     }
 
     private void requireViewer(Connection c, AffectedReservation r) throws SQLException {
-        try(var q=c.prepareStatement("SELECT id,role FROM app_user WHERE username=?")) {
-            q.setString(1,operatorUsername);
-            try(var rows=q.executeQuery()) {
-                if(!rows.next() || (!rows.getString(2).equals("ADMIN") && rows.getLong(1)!=r.studentId()))
-                    throw new IllegalArgumentException("无权查看该预约。");
-            }
+        ReplacementRepository.UserAccess user = repository
+                .findUserAccess(c, operatorUsername)
+                .orElse(null);
+        if (user == null || (!"ADMIN".equals(user.role()) && user.id() != r.studentId())) {
+            throw new IllegalArgumentException("无权查看该预约。");
         }
     }
+
+    private long requireAdmin(Connection connection) throws SQLException {
+        ReplacementRepository.UserAccess user = repository
+                .findUserAccess(connection, operatorUsername)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "管理员身份不存在，请导入演示数据或检查当前账号。"));
+        if (!"ADMIN".equals(user.role())) {
+            throw new IllegalArgumentException("管理员身份不存在，请导入演示数据或检查当前账号。");
+        }
+        return user.id();
+    }
+
     public long originalEquipment(long reservationId) throws SQLException {
         try(var c=connections.open()) { var r=repository.reservation(c,reservationId);requireViewer(c,r);return r.oldEquipmentId(); }
     }
     public String history() throws SQLException {
-        try(var c=connections.open()) { repository.operatorId(c,operatorUsername);return repository.history(c); }
+        try(var c=connections.open()) { requireAdmin(c);return repository.history(c); }
     }
 
     static String requireReason(String value) {
