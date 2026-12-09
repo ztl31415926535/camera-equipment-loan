@@ -8,13 +8,11 @@
       <Region HBox.hgrow="ALWAYS"/><Label fx:id="identity" styleClass="identity-chip"/>
       <Button text="退出登录" onAction="#logout" styleClass="ghost"/>
     </HBox>
-    <HBox styleClass="nav-bar">
+    <HBox fx:id="navBar" styleClass="nav-bar">
       <Button fx:id="equipmentButton" text="器材管理" onAction="#showEquipment" styleClass="nav-button"/>
-      <Button fx:id="bookingButton" text="预约与我的借用" onAction="#showBooking" styleClass="nav-button"/>
       <Button fx:id="checkoutNavButton" text="审批与借还" onAction="#showCheckout" styleClass="nav-button"/>
       <Button fx:id="replacementNavButton" text="故障与换机" onAction="#showReplacement" styleClass="nav-button"/>
     </HBox>
   </VBox></top>
   <center><StackPane fx:id="content" styleClass="content-host"/></center>
-  <bottom><Label text="学院器材服务 · 每次切换页面自动刷新最新记录" styleClass="footer"/></bottom>
 </BorderPane>

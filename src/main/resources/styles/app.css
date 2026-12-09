@@ -29,6 +29,18 @@
     -fx-background-color: #f4f7fb;
 }
 
+.page-scroll {
+    -fx-background-color: #f4f7fb;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent;
+    -fx-padding: 0;
+}
+
+.page-scroll > .viewport,
+.page-scroll > .corner {
+    -fx-background-color: #f4f7fb;
+}
+
 .page-header {
     -fx-spacing: 5;
 }
@@ -246,6 +258,27 @@
     -fx-text-fill: #243d52;
 }
 
+.table-cell.status-available {
+    -fx-text-fill: #1a7f37;
+    -fx-font-weight: bold;
+}
+
+.table-cell.status-maintenance {
+    -fx-text-fill: #b45309;
+    -fx-font-weight: bold;
+}
+
+.table-cell.status-retired {
+    -fx-text-fill: #6b7280;
+}
+
+.table-row-cell:selected .table-cell,
+.table-row-cell:selected .table-cell.status-available,
+.table-row-cell:selected .table-cell.status-maintenance,
+.table-row-cell:selected .table-cell.status-retired {
+    -fx-text-fill: #ffffff;
+}
+
 .status-strip,
 .detail-strip {
     -fx-background-color: #eef5f8;
@@ -288,12 +321,6 @@
 .active-nav {
     -fx-background-color: #176f84;
     -fx-text-fill: #ffffff;
-}
-
-.footer {
-    -fx-padding: 9 24 11 24;
-    -fx-text-fill: #75889a;
-    -fx-font-size: 12px;
 }
 
 .login-background {

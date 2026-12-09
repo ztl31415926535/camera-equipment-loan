@@ -2,9 +2,12 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<VBox xmlns:fx="http://javafx.com/fxml/1"
-      fx:controller="cn.edu.camera.checkout.CheckoutController" spacing="14" styleClass="page">
-  <padding><Insets top="22" right="26" bottom="22" left="26"/></padding>
+<ScrollPane xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="cn.edu.camera.checkout.CheckoutController"
+            fitToWidth="true" hbarPolicy="NEVER" styleClass="page-scroll">
+<content>
+<VBox spacing="14" styleClass="page">
+  <padding><Insets top="22" right="26" bottom="26" left="26"/></padding>
 
   <VBox styleClass="page-header">
     <Label text="审批、领用与归还" styleClass="page-title"/>
@@ -19,7 +22,7 @@
       <Region HBox.hgrow="ALWAYS"/>
     </HBox>
     <Label fx:id="result" text="正在读取审批与借还数据…" wrapText="true" maxWidth="Infinity" styleClass="status-strip"/>
-    <TableView fx:id="reservations" VBox.vgrow="ALWAYS" prefHeight="300">
+    <TableView fx:id="reservations" VBox.vgrow="ALWAYS" minHeight="300" prefHeight="300">
       <columns>
         <TableColumn fx:id="idColumn" text="编号" prefWidth="55"/>
         <TableColumn fx:id="studentColumn" text="学生" prefWidth="85"/>
@@ -49,3 +52,5 @@
     </HBox>
   </VBox>
 </VBox>
+</content>
+</ScrollPane>

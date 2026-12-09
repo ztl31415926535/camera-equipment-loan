@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -30,6 +31,7 @@ public class BookingController {
     @FXML private TableColumn<BookingRecord, String> endColumn;
     @FXML private TableColumn<BookingRecord, String> purposeColumn;
     @FXML private TableColumn<BookingRecord, String> statusColumn;
+    @FXML private ComboBox<String> bookingFilter;
     @FXML private Button refreshButton;
     @FXML private Button cancelButton;
     @FXML private Button replacementButton;
@@ -39,6 +41,7 @@ public class BookingController {
     // Capture the authenticated identity for this page and its background tasks.
     private final BookingService service = new BookingService(cn.edu.camera.auth.UserSession.current().username());
     private final DateTimeFormatter displayTime = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+    private List<BookingRecord> allBookings = List.of();
     private boolean busy;
 
     @FXML private void initialize() {
@@ -50,6 +53,9 @@ public class BookingController {
         endColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().end().format(displayTime)));
         purposeColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().purpose()));
         statusColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().statusText()));
+        bookingFilter.getItems().setAll("全部记录", "进行中", "已结束");
+        bookingFilter.getSelectionModel().selectFirst();
+        bookingFilter.valueProperty().addListener((observable, previous, current) -> applyBookingFilter());
         bookings.setPlaceholder(new Label("暂无预约，连接数据库后提交第一条申请。"));
         bookings.getSelectionModel().selectedItemProperty().addListener((o, previous, current) -> updateCancelButton());
         refresh();
@@ -63,7 +69,8 @@ public class BookingController {
             equipment.getItems().setAll(data.equipment());
             equipment.setValue(null);
             if (data.equipment().contains(selected)) equipment.setValue(selected);
-            bookings.getItems().setAll(data.bookings());
+            allBookings = List.copyOf(data.bookings());
+            applyBookingFilter();
             result.setText(message + " 共 " + data.equipment().size() + " 件状态正常的器材，"
                     + data.bookings().size() + " 条个人记录。");
         }, message.equals("数据已刷新。") ? "刷新失败。" : message + " 列表读取失败。");
@@ -172,6 +179,7 @@ public class BookingController {
     private void setBusy(boolean value) {
         busy = value;
         form.setDisable(value);
+        bookingFilter.setDisable(value);
         refreshButton.setDisable(value);
         bookings.setDisable(value);
         updateCancelButton();
@@ -183,5 +191,23 @@ public class BookingController {
         replacementButton.setDisable(busy || selected == null || selected.status() != ReservationStatus.REPLACEMENT_REQUIRED);
         detail.setText(selected==null ? "选中预约可查看审批意见和归还验收。" :
             "审批意见："+(selected.reviewNote()==null?"暂无":selected.reviewNote())+"　归还验收："+(selected.returnNote()==null?"暂无":selected.returnNote()));
+    }
+
+    private void applyBookingFilter() {
+        String filter = bookingFilter.getValue();
+        bookings.getItems().setAll(allBookings.stream()
+                .filter(record -> switch (filter == null ? "全部记录" : filter) {
+                    case "进行中" -> switch (record.status()) {
+                        case PENDING, APPROVED, CHECKED_OUT, REPLACEMENT_REQUIRED -> true;
+                        default -> false;
+                    };
+                    case "已结束" -> switch (record.status()) {
+                        case REJECTED, CANCELLED, RETURNED -> true;
+                        default -> false;
+                    };
+                    default -> true;
+                })
+                .toList());
+        updateCancelButton();
     }
 }

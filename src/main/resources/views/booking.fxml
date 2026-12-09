@@ -2,8 +2,11 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.geometry.Insets?>
-<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="cn.edu.camera.booking.BookingController" spacing="14" styleClass="page">
-  <padding><Insets top="22" right="26" bottom="22" left="26"/></padding>
+<ScrollPane xmlns:fx="http://javafx.com/fxml/1" fx:controller="cn.edu.camera.booking.BookingController"
+            fitToWidth="true" hbarPolicy="NEVER" styleClass="page-scroll">
+<content>
+<VBox spacing="14" styleClass="page">
+  <padding><Insets top="22" right="26" bottom="26" left="26"/></padding>
   <VBox styleClass="page-header">
     <Label text="学生预约" styleClass="page-title"/>
     <Label text="提交借用申请，并在审批后查看进度。器材故障时可在预约中确认替代器材。" wrapText="true" styleClass="page-subtitle"/>
@@ -39,11 +42,13 @@
 
   <VBox spacing="10" styleClass="data-card" VBox.vgrow="ALWAYS">
     <HBox alignment="CENTER_LEFT" spacing="10">
-      <Label text="我的预约" styleClass="section-title"/>
+      <Label text="我的预约记录" styleClass="section-title"/>
       <Region HBox.hgrow="ALWAYS"/>
+      <Label text="记录范围" styleClass="field-label"/>
+      <ComboBox fx:id="bookingFilter" prefWidth="130"/>
       <Button fx:id="refreshButton" text="刷新" onAction="#refresh" styleClass="ghost"/>
     </HBox>
-    <TableView fx:id="bookings" VBox.vgrow="ALWAYS" prefHeight="220">
+    <TableView fx:id="bookings" VBox.vgrow="ALWAYS" minHeight="240" prefHeight="240">
       <columns>
         <TableColumn fx:id="idColumn" text="编号" prefWidth="50"/>
         <TableColumn fx:id="equipmentColumn" text="器材" prefWidth="180"/>
@@ -60,3 +65,5 @@
     </HBox>
   </VBox>
 </VBox>
+</content>
+</ScrollPane>
