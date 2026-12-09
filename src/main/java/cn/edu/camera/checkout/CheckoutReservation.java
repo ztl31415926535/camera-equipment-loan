@@ -30,21 +30,18 @@ public record CheckoutReservation(
 
     public String statusText() {
         return switch (status) {
-            case PENDING -> "待审批";
             case APPROVED -> "已批准 · 待领用";
-            case REJECTED -> "已拒绝";
-            case CANCELLED -> "已取消";
             case CHECKED_OUT -> "已领用 · 待归还";
-            case RETURNED -> "已归还";
-            case REPLACEMENT_REQUIRED -> "待换机";
+            default -> status.label();
         };
     }
 
     public String equipmentStatusText() {
-        return switch (equipmentStatus) {
-            case AVAILABLE -> "正常";
-            case MAINTENANCE -> "维修中";
-            case RETIRED -> "已退役";
-        };
+        return equipmentStatus.label();
+    }
+
+    /** True when the checkout is still open but its slot already ended. */
+    public boolean overdue() {
+        return status == ReservationStatus.CHECKED_OUT && end.isBefore(LocalDateTime.now());
     }
 }

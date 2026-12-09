@@ -1,0 +1,115 @@
+package cn.edu.camera.stats;
+
+import cn.edu.camera.common.Database;
+import cn.edu.camera.model.EquipmentStatus;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+/** 管理统计页的只读查询：类别/状态占比、热门器材、故障概览。 */
+public final class StatisticsService {
+    public static final int TOP = 10;
+    private static final String TOP_EQUIPMENT = """
+            SELECT e.id, e.asset_code, e.name, e.category, COUNT(*) AS borrow_count
+            FROM reservation r JOIN equipment e ON e.id = r.equipment_id
+            WHERE r.checked_out_at IS NOT NULL""";
+    private static final String GROUP_ORDER = """
+             GROUP BY e.id, e.asset_code, e.name, e.category
+             ORDER BY borrow_count DESC, e.asset_code ASC LIMIT ?""";
+
+    public record CategorySlice(String label, long count) {}
+    public record StatusSlice(EquipmentStatus status, long count) { public String label() { return status.label(); } }
+    public record EquipmentRank(long equipmentId, String assetCode, String name, String category, long count) {}
+    public record Snapshot(List<CategorySlice> categories, List<StatusSlice> statuses,
+                           List<EquipmentRank> topEquipment, long equipmentTotal, long borrowTotal,
+                           long faultTotal, long maintenanceTotal) {
+        public boolean empty() { return equipmentTotal == 0 && borrowTotal == 0 && faultTotal == 0; }
+    }
+
+    public Snapshot load(boolean last30Days) {
+        try (Connection connection = Database.openConnection()) {
+            LocalDateTime since = last30Days ? LocalDateTime.now().minusDays(30) : null;
+            List<CategorySlice> categories = categories(connection);
+            List<StatusSlice> statuses = statuses(connection);
+            long equipmentTotal = count(connection, "SELECT COUNT(*) FROM equipment");
+            long borrowTotal = borrowTotal(connection, since);
+            long faultTotal = count(connection, "SELECT COUNT(*) FROM fault_report");
+            long maintenanceTotal = count(connection,
+                    "SELECT COUNT(*) FROM equipment WHERE status='MAINTENANCE'");
+            List<EquipmentRank> topEquipment = topEquipment(connection, since);
+            return new Snapshot(categories, statuses, topEquipment, equipmentTotal, borrowTotal,
+                    faultTotal, maintenanceTotal);
+        } catch (SQLException ex) {
+            throw new IllegalStateException("统计数据加载失败：" + ex.getMessage(), ex);
+        }
+    }
+
+    private List<CategorySlice> categories(Connection connection) throws SQLException {
+        List<CategorySlice> rows = new ArrayList<>();
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT category, COUNT(*) FROM equipment GROUP BY category ORDER BY COUNT(*) DESC, category");
+             ResultSet result = statement.executeQuery()) {
+            while (result.next()) {
+                String category = result.getString(1);
+                rows.add(new CategorySlice(category == null || category.isBlank() ? "未分类" : category,
+                        result.getLong(2)));
+            }
+        }
+        return rows;
+    }
+
+    private List<StatusSlice> statuses(Connection connection) throws SQLException {
+        List<StatusSlice> rows = new ArrayList<>();
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT status, COUNT(*) FROM equipment GROUP BY status ORDER BY COUNT(*) DESC");
+             ResultSet result = statement.executeQuery()) {
+            while (result.next()) {
+                rows.add(new StatusSlice(EquipmentStatus.valueOf(result.getString(1)), result.getLong(2)));
+            }
+        }
+        return rows;
+    }
+
+    private long borrowTotal(Connection connection, LocalDateTime since) throws SQLException {
+        String sql = "SELECT COUNT(*) FROM reservation WHERE checked_out_at IS NOT NULL"
+                + (since == null ? "" : " AND checked_out_at >= ?");
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            if (since != null) statement.setObject(1, since);
+            try (ResultSet result = statement.executeQuery()) {
+                result.next();
+                return result.getLong(1);
+            }
+        }
+    }
+
+    private List<EquipmentRank> topEquipment(Connection connection, LocalDateTime since)
+            throws SQLException {
+        String sql = TOP_EQUIPMENT + (since == null ? "" : " AND r.checked_out_at >= ?") + GROUP_ORDER;
+        List<EquipmentRank> rows = new ArrayList<>();
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            int index = 1;
+            if (since != null) statement.setObject(index++, since);
+            statement.setInt(index, TOP);
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    rows.add(new EquipmentRank(result.getLong("id"), result.getString("asset_code"),
+                            result.getString("name"), result.getString("category"),
+                            result.getLong("borrow_count")));
+                }
+            }
+        }
+        return rows;
+    }
+
+    private static long count(Connection connection, String sql) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet result = statement.executeQuery()) {
+            result.next();
+            return result.getLong(1);
+        }
+    }
+}
