@@ -10,7 +10,7 @@
 
   <VBox styleClass="page-header">
     <Label text="审批与借还" styleClass="page-title"/>
-    <Label text="逐条审批学生预约，登记领用与归还；时段冲突、器材状态和逾期情况在此统一处理。"
+    <Label text="审批预约，登记领用和归还。"
            styleClass="page-subtitle" wrapText="true"/>
   </VBox>
 
@@ -46,7 +46,7 @@
     <Region HBox.hgrow="ALWAYS"/>
     <Label fx:id="countHint" text="" styleClass="hint"/>
     <Button fx:id="refreshButton" text="刷新" onAction="#refresh"/>
-    <Button fx:id="exportButton" text="导出当前筛选 CSV…" onAction="#exportCsv" disable="true"/>
+    <Button fx:id="exportButton" text="导出 CSV" onAction="#exportCsv" disable="true"/>
   </HBox>
 
   <HBox spacing="12" VBox.vgrow="ALWAYS">
@@ -65,12 +65,12 @@
           <TableColumn fx:id="overdueColumn" text="逾期" prefWidth="58"/>
         </columns>
       </TableView>
-      <Label fx:id="feedback" text="正在读取预约记录…" wrapText="true" styleClass="hint" minHeight="34"/>
+      <Label fx:id="feedback" text="加载中…" wrapText="true" styleClass="hint" minHeight="34"/>
     </VBox>
 
     <VBox prefWidth="352" minWidth="320" spacing="8" styleClass="card">
       <Label fx:id="detailTitle" text="未选择预约" styleClass="card-title"/>
-      <Label text="在左侧选择一条记录，可审批、登记领用或归还。" styleClass="card-muted" wrapText="true"/>
+      <Label text="选择一条记录查看详情。" styleClass="card-muted" wrapText="true"/>
       <Separator/>
       <GridPane fx:id="detailGrid" styleClass="detail-grid">
         <columnConstraints>

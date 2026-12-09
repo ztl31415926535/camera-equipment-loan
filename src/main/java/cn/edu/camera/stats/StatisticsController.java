@@ -49,8 +49,8 @@ public class StatisticsController {
         leaderboardHost.getChildren().add(leaderboard);
         leaderboard.selectedRowProperty().addListener((observer, previous, current) -> {
             if (current != null) {
-                feedback.setText("已选择：" + current.equipment().assetCode() + " · "
-                        + current.equipment().name() + "，借用 " + current.equipment().count() + " 次。");
+                feedback.setText(current.equipment().assetCode() + " · "
+                        + current.equipment().name() + "，借用 " + current.equipment().count() + " 次");
             }
         });
         refresh();
@@ -81,8 +81,7 @@ public class StatisticsController {
         boolean empty = snapshot.empty();
         emptyHint.setVisible(empty);
         emptyHint.setManaged(empty);
-        String rangeText = last30Days ? "近 30 天" : "全部时间";
-        feedback.setText("统计口径：" + rangeText + " · 热门器材按实际领用次数排序，次数相同按资产编号升序。");
+        feedback.setText(last30Days ? "近 30 天" : "全部时间");
     }
 
     private void renderCategory(StatisticsService.Snapshot snapshot) {

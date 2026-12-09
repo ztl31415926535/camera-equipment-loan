@@ -26,17 +26,13 @@ class AuthRulesTest {
     }
 
     @Test
-    void passwordNeedsLettersDigitsAndMatchingConfirmation() {
-        AuthService.validatePassword("Camera2026".toCharArray(), "Camera2026".toCharArray());
-        AuthService.validatePassword("Camera2026".toCharArray(), null);
+    void passwordNeedsSixCharsAndMatchingConfirmation() {
+        AuthService.validatePassword("123456".toCharArray(), "123456".toCharArray());
+        AuthService.validatePassword("123456".toCharArray(), null);
         assertThrows(IllegalArgumentException.class,
-                () -> AuthService.validatePassword("Abc123".toCharArray(), null));
+                () -> AuthService.validatePassword("12345".toCharArray(), null));
         assertThrows(IllegalArgumentException.class,
-                () -> AuthService.validatePassword("abcdefgh".toCharArray(), null));
-        assertThrows(IllegalArgumentException.class,
-                () -> AuthService.validatePassword("12345678".toCharArray(), null));
-        assertThrows(IllegalArgumentException.class,
-                () -> AuthService.validatePassword("Camera2026".toCharArray(), "Camera2027".toCharArray()));
+                () -> AuthService.validatePassword("123456".toCharArray(), "123457".toCharArray()));
     }
 
     @Test

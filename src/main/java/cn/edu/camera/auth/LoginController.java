@@ -48,7 +48,6 @@ public class LoginController {
                 registerFields.setManaged(false);
                 registerToggle.setVisible(false);
                 registerToggle.setManaged(false);
-                message.setText("管理员为固定身份，只需输入管理员密码。");
             } else {
                 registerToggle.setVisible(true);
                 registerToggle.setManaged(true);
@@ -81,9 +80,9 @@ public class LoginController {
         if (busy) return;
         char[] secret = password.getText().toCharArray();
         char[] again = confirm.getText().toCharArray();
-        run("正在创建账号…", () -> auth.register(username.getText(), displayName.getText(), secret, again),
+        run("正在注册…", () -> auth.register(username.getText(), displayName.getText(), secret, again),
                 user -> {
-                    message.setText("注册成功，正在进入系统…");
+                    message.setText("注册成功。");
                     enter(user);
                 }, "注册失败：");
     }

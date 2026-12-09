@@ -8,7 +8,7 @@
   <HBox alignment="CENTER_LEFT" spacing="12" styleClass="page-header">
     <VBox spacing="2">
       <Label text="数据统计" styleClass="page-title"/>
-      <Label text="器材占比、热门榜与故障概览，仅供管理员查看。" styleClass="page-subtitle"/>
+      <Label text="器材占比、热门榜和故障统计。" styleClass="page-subtitle"/>
     </VBox>
     <Region HBox.hgrow="ALWAYS"/>
     <HBox spacing="0" styleClass="segmented">
@@ -37,7 +37,7 @@
     </VBox>
   </HBox>
 
-  <Label fx:id="emptyHint" text="暂无统计数据，先完成一次借还流程。" styleClass="empty-hint"/>
+  <Label fx:id="emptyHint" text="暂无数据。" styleClass="empty-hint"/>
 
   <HBox spacing="12">
     <VBox spacing="6" HBox.hgrow="ALWAYS">
@@ -52,7 +52,7 @@
 
   <HBox spacing="12">
     <VBox spacing="6" HBox.hgrow="ALWAYS">
-      <Label text="热门器材 TOP10（按实际领用次数）" styleClass="section-title"/>
+      <Label text="热门器材 TOP10" styleClass="section-title"/>
       <VBox fx:id="equipmentBox"/>
     </VBox>
     <VBox fx:id="leaderboardHost" spacing="6" HBox.hgrow="ALWAYS"/>

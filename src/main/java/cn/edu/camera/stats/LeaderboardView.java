@@ -24,7 +24,7 @@ public final class LeaderboardView extends VBox {
     public LeaderboardView() {
         getStyleClass().add("card");
         setSpacing(8);
-        Label title = new Label("热门器材借阅榜 TOP" + StatisticsService.TOP);
+        Label title = new Label("热门器材 TOP" + StatisticsService.TOP);
         title.getStyleClass().add("section-title");
         empty.getStyleClass().add("empty-hint");
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);

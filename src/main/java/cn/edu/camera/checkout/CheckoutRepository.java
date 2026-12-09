@@ -35,7 +35,7 @@ public class CheckoutRepository {
             query.setString(1, username);
             try (var rows = query.executeQuery()) {
                 if (!rows.next()) {
-                    throw new IllegalArgumentException("管理员身份不存在，请导入演示数据或检查当前账号。");
+                    throw new IllegalArgumentException("当前账号不是管理员。");
                 }
                 return rows.getLong(1);
             }
@@ -90,7 +90,7 @@ public class CheckoutRepository {
             query.setLong(1, reservationId);
             try (var rows = query.executeQuery()) {
                 if (!rows.next()) {
-                    throw new IllegalArgumentException("预约不存在，请刷新后重试。");
+                    throw new IllegalArgumentException("预约不存在。");
                 }
                 return readState(rows);
             }
@@ -105,7 +105,7 @@ public class CheckoutRepository {
             query.setLong(1, equipmentId);
             try (var rows = query.executeQuery()) {
                 if (!rows.next()) {
-                    throw new IllegalArgumentException("器材不存在，请刷新后重试。");
+                    throw new IllegalArgumentException("器材不存在。");
                 }
                 return new EquipmentState(rows.getLong("id"), rows.getString("asset_code"),
                         EquipmentStatus.valueOf(rows.getString("status")));
@@ -193,14 +193,14 @@ public class CheckoutRepository {
                 update.setString(3, note);
             }
             update.setLong(4, reservationId);
-            requireOne(update.executeUpdate(), "申请已被其他人审批，请刷新后重试。");
+            requireOne(update.executeUpdate(), "该申请已被处理。");
         }
     }
 
     public void checkOut(Connection connection, long reservationId) throws SQLException {
         updateStatus(connection, reservationId, ReservationStatus.APPROVED,
                 "status='CHECKED_OUT', checked_out_at=CURRENT_TIMESTAMP",
-                "申请状态已变化，不能重复领用，请刷新后重试。");
+                "不能重复领用。");
     }
 
     public void returnEquipment(Connection connection, long reservationId, String acceptanceNote)
@@ -212,7 +212,7 @@ public class CheckoutRepository {
                 """)) {
             update.setString(1, acceptanceNote);
             update.setLong(2, reservationId);
-            requireOne(update.executeUpdate(), "申请状态已变化，不能重复归还，请刷新后重试。");
+            requireOne(update.executeUpdate(), "不能重复归还。");
         }
     }
 

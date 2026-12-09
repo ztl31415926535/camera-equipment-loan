@@ -9,18 +9,14 @@
   <HBox>
     <VBox styleClass="brand-panel" HBox.hgrow="ALWAYS" spacing="18" alignment="CENTER_LEFT">
       <Label text="学院影像器材" styleClass="brand-title"/>
-      <Label text="预约 · 审批 · 领用 · 归还，一条流程走完" styleClass="brand-sub" wrapText="true"/>
-      <Region prefHeight="10"/>
-      <Label text="· 学生提交预约，管理员统一审批" styleClass="brand-point"/>
-      <Label text="· 时段冲突实时提示，审批通过才占用" styleClass="brand-point"/>
-      <Label text="· 领用与归还全程留痕，故障换机可追溯" styleClass="brand-point"/>
+      <Label text="预约与借还系统" styleClass="brand-sub" wrapText="true"/>
       <Region VBox.vgrow="ALWAYS"/>
-      <Label text="JavaFX · MySQL · JDBC　课程大作业演示系统" styleClass="brand-foot"/>
+      <Label text="JavaFX · MySQL　课程作业" styleClass="brand-foot"/>
     </VBox>
     <StackPane prefWidth="560" minWidth="500">
       <VBox styleClass="login-card" maxWidth="380" maxHeight="-Infinity">
         <Label text="账号登录" styleClass="login-title"/>
-        <Label text="请选择身份进入系统" styleClass="form-hint"/>
+        <Label text="请选择身份" styleClass="form-hint"/>
         <HBox spacing="10">
           <ToggleButton fx:id="roleStudent" text="学生" styleClass="role-chip" selected="true" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
           <ToggleButton fx:id="roleAdmin" text="管理员" styleClass="role-chip" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
@@ -28,14 +24,14 @@
 
         <VBox fx:id="studentFields" spacing="6">
           <Label text="账号" styleClass="field-label"/>
-          <TextField fx:id="username" promptText="学生账号，例如 student_demo"/>
+          <TextField fx:id="username" promptText="学生账号"/>
           <Label text="密码" styleClass="field-label"/>
           <PasswordField fx:id="password" promptText="登录密码" onAction="#login"/>
         </VBox>
 
         <VBox fx:id="adminFields" spacing="6" visible="false" managed="false">
           <Label text="管理员账号" styleClass="field-label"/>
-          <Label text="admin_demo（固定身份，仅需输入密码）" styleClass="block-hint"/>
+          <Label text="admin_demo" styleClass="block-hint"/>
           <Label text="密码" styleClass="field-label"/>
           <PasswordField fx:id="adminPassword" promptText="管理员密码" onAction="#login"/>
         </VBox>
@@ -46,12 +42,12 @@
 
         <VBox fx:id="registerFields" spacing="6" visible="false" managed="false">
           <Separator/>
-          <Label text="新账号（注册后自动登录）" styleClass="card-title"/>
+          <Label text="注册新账号" styleClass="card-title"/>
           <Label text="姓名或昵称" styleClass="field-label"/>
-          <TextField fx:id="displayName" promptText="例如 摄影社 张三"/>
+          <TextField fx:id="displayName" promptText="姓名"/>
           <Label text="确认密码" styleClass="field-label"/>
           <PasswordField fx:id="confirm" promptText="再次输入密码"/>
-          <Label text="账号 3–32 位字母、数字或下划线；密码至少 8 位且包含字母和数字。" styleClass="form-hint" wrapText="true"/>
+          <Label text="账号 3–32 位，密码至少 6 位。" styleClass="form-hint" wrapText="true"/>
           <Button fx:id="registerButton" text="注册并登录" onAction="#register" maxWidth="Infinity"/>
         </VBox>
 

@@ -164,7 +164,7 @@ public class CheckoutController {
         });
     }
 
-    @FXML private void refresh() { refreshWithMessage("数据已刷新。"); }
+    @FXML private void refresh() { refreshWithMessage(""); }
 
     private void refreshWithMessage(String message) {
         Long selectedId = selected() == null ? null : selected().id();
@@ -176,8 +176,7 @@ public class CheckoutController {
             }
             updateMetrics();
             applyFilter();
-            feedback.setText(message + " 当前账号：" + UserSession.current().displayName()
-                    + "（管理员），共 " + data.size() + " 条记录。");
+            feedback.setText(message.isBlank() ? "共 " + data.size() + " 条记录。" : message);
         }, "刷新失败：");
     }
 
@@ -227,22 +226,22 @@ public class CheckoutController {
         if (!has) {
             noteLabel.setText("操作备注");
             note.setPromptText("审批备注可选；归还验收结果必填。");
-            noteHint.setText("选择一条记录后可执行操作。");
+            noteHint.setText("");
         } else if (row.status() == ReservationStatus.PENDING) {
             noteLabel.setText("审批备注（可选，最多 500 字）");
-            note.setPromptText("例如：同意借用，请按时归还。");
-            noteHint.setText("批准前会复查器材状态和时段冲突；冲突或器材异常时只能拒绝。");
+            note.setPromptText("可选");
+            noteHint.setText("冲突或器材异常时不能批准。");
         } else if (row.status() == ReservationStatus.CHECKED_OUT) {
             noteLabel.setText("归还验收结果（必填，最多 1000 字）");
-            note.setPromptText("例如：电池、存储卡、充电器齐全，机身无划痕。");
-            noteHint.setText("登记归还后预约结束，不再占用借用时段。");
+            note.setPromptText("必填");
+            noteHint.setText("");
         } else {
             noteLabel.setText("操作备注");
             note.setPromptText("当前状态无需填写备注。");
             noteHint.setText(switch (row.status()) {
-                case APPROVED -> "登记领用后器材进入借用中；如器材故障，请先在故障与换机页处理。";
-                case REPLACEMENT_REQUIRED -> "该预约等待换机处理，请到故障与换机页完成替代器材确认。";
-                case RETURNED, REJECTED, CANCELLED -> "该记录已结束，仅可查看与导出。";
+                case APPROVED -> "器材有故障请先到故障与换机页处理。";
+                case REPLACEMENT_REQUIRED -> "该预约等待换机。";
+                case RETURNED, REJECTED, CANCELLED -> "该记录已结束。";
                 default -> "";
             });
         }
@@ -311,7 +310,7 @@ public class CheckoutController {
     private <T> void execute(Callable<T> operation, Consumer<T> onSuccess, String failurePrefix) {
         if (busy) return;
         setBusy(true);
-        feedback.setText("正在处理，请稍候…");
+        feedback.setText("处理中…");
         BackgroundTasks.run("checkout-database", operation, value -> {
             setBusy(false);
             onSuccess.accept(value);

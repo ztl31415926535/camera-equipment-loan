@@ -7,7 +7,7 @@ import java.sql.SQLIntegrityConstraintViolationException;
 import java.util.Arrays;
 import java.util.regex.Pattern;
 
-/** Login and student self registration. Passwords are always PBKDF2 hashed. */
+/** Login and student self registration. This classroom demo stores plain-text passwords. */
 public class AuthService {
     /** Fixed administrator account: the administrator entry only asks for a password. */
     public static final String ADMIN_USERNAME = "admin_demo";
@@ -26,8 +26,8 @@ public class AuthService {
                     "SELECT id,username,display_name,role,password_hash FROM app_user WHERE username=?")) {
                 q.setString(1, username.strip());
                 try (var r = q.executeQuery()) {
-                    if (!r.next() || !PasswordHasher.verify(password, r.getString(5)))
-                        throw new IllegalArgumentException("账号或密码不正确。首次使用请先执行 004 登录与故障记录脚本。");
+                    if (!r.next() || !new String(password).equals(r.getString(5)))
+                        throw new IllegalArgumentException("账号或密码不正确。");
                     return new UserSession(r.getLong(1),r.getString(2),r.getString(3),r.getString(4));
                 }
             }
@@ -37,7 +37,7 @@ public class AuthService {
     /** Administrator entry: fixed account, password only. */
     public UserSession loginAdmin(char[] password) throws SQLException {
         UserSession user = login(ADMIN_USERNAME, password);
-        if (!user.isAdmin()) throw new IllegalArgumentException("管理员账号配置有误，请联系维护人员。");
+        if (!user.isAdmin()) throw new IllegalArgumentException("该账号不是管理员。");
         return user;
     }
 
@@ -54,13 +54,13 @@ public class AuthService {
         validateUsername(name);
         validateDisplayName(display);
         validatePassword(password, confirm);
-        String hash = PasswordHasher.hash(password);
+        String stored = new String(password);
         try (var c = connections.open(); var q = c.prepareStatement(
                 "INSERT INTO app_user(username,display_name,role,password_hash) VALUES(?,?,'STUDENT',?)",
                 java.sql.Statement.RETURN_GENERATED_KEYS)) {
             q.setString(1, name);
             q.setString(2, display);
-            q.setString(3, hash);
+            q.setString(3, stored);
             try {
                 q.executeUpdate();
             } catch (SQLIntegrityConstraintViolationException duplicate) {
@@ -84,7 +84,7 @@ public class AuthService {
             throw new IllegalArgumentException("账号需为 3–32 位字母、数字或下划线。");
         }
         if (ADMIN_USERNAME.equalsIgnoreCase(username)) {
-            throw new IllegalArgumentException("该账号为管理员保留账号，请更换。");
+            throw new IllegalArgumentException("该账号不可用。");
         }
         return username;
     }
@@ -101,17 +101,8 @@ public class AuthService {
     }
 
     public static void validatePassword(char[] password, char[] confirm) {
-        if (password == null || password.length < 8) {
-            throw new IllegalArgumentException("密码至少 8 位。");
-        }
-        boolean letter = false;
-        boolean digit = false;
-        for (char ch : password) {
-            letter |= Character.isLetter(ch);
-            digit |= Character.isDigit(ch);
-        }
-        if (!letter || !digit) {
-            throw new IllegalArgumentException("密码需同时包含字母和数字。");
+        if (password == null || password.length < 6) {
+            throw new IllegalArgumentException("密码至少 6 位。");
         }
         if (confirm != null && !Arrays.equals(password, confirm)) {
             throw new IllegalArgumentException("两次输入的密码不一致。");
