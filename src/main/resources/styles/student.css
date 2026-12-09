@@ -1,0 +1,26 @@
+/* Member 2: scoped styles; administrator pages keep their shared theme. */
+.student-page { -fx-background: #f4f6fa; -fx-background-color: #f4f6fa; -fx-border-width: 0; }
+.student-content { -fx-padding: 22 24 24 24; }
+.student-page .label { -fx-text-fill: #26374b; }
+.student-title { -fx-font-size: 23px; -fx-font-weight: bold; }
+.student-page .student-muted { -fx-text-fill: #627184; -fx-font-size: 12px; }
+.student-section { -fx-font-size: 15px; -fx-font-weight: bold; }
+.student-page .student-selected { -fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #2459a6; }
+.student-card { -fx-background-color: white; -fx-background-radius: 12; -fx-border-color: #dfe5ee; -fx-border-radius: 12; -fx-padding: 18; }
+.student-page .button { -fx-background-color: #eaf0f8; -fx-text-fill: #24456f; -fx-background-radius: 6; -fx-padding: 8 12; }
+.student-page .button:hover { -fx-background-color: #dce7f6; }
+.student-page .student-primary { -fx-background-color: #315fba; -fx-text-fill: white; }
+.student-page .student-primary:hover { -fx-background-color: #244d9b; }
+.student-page .button:disabled { -fx-opacity: 0.55; }
+.student-page .text-field, .student-page .text-area, .student-page .combo-box, .student-page .date-picker { -fx-border-color: #d5deeb; -fx-background-color: white; -fx-text-fill: #26374b; }
+.student-page .text-area .content { -fx-background-color: white; }
+.student-page .table-view { -fx-background-color: white; -fx-border-color: #e1e7ef; -fx-selection-bar: #e0ebff; -fx-selection-bar-non-focused: #e0ebff; }
+.student-page .table-view .column-header { -fx-background-color: #f0f4fa; }
+.student-page .table-row-cell { -fx-background-color: white; -fx-cell-size: 40; }
+.student-page .table-row-cell:odd { -fx-background-color: #f8fafd; }
+.student-page .table-row-cell:selected { -fx-background-color: #e0ebff; }
+.student-page .table-row-cell .table-cell { -fx-text-fill: #26374b; -fx-alignment: CENTER_LEFT; }
+.student-page .table-row-cell:selected .text { -fx-fill: #163e7b; }
+.student-page .table-row-cell:selected .table-cell { -fx-text-fill: #163e7b; }
+.student-page .student-notice { -fx-background-color: #eaf0fa; -fx-background-radius: 8; -fx-padding: 12 16; -fx-text-fill: #2d4e7c; }
+.student-page .student-error { -fx-background-color: #fff0e7; -fx-text-fill: #8b401d; }

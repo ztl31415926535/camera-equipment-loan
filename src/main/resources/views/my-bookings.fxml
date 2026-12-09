@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<ScrollPane xmlns:fx="http://javafx.com/fxml/1" fx:controller="cn.edu.camera.booking.MyBookingsController"
+            fitToWidth="true" hbarPolicy="NEVER" styleClass="student-page" stylesheets="@../styles/student.css">
+  <content><VBox spacing="16" styleClass="student-content">
+    <VBox spacing="6"><Label text="我的预约" styleClass="student-title"/>
+      <Label text="跟进申请、确认换机，或回顾以前的借用记录。" styleClass="student-muted"/>
+    </VBox>
+    <Label fx:id="result" text="准备读取个人预约…" wrapText="true" maxWidth="1.7976931348623157E308" styleClass="student-notice"/>
+    <VBox fx:id="controls" spacing="16">
+      <VBox spacing="12" styleClass="student-card">
+        <FlowPane hgap="10" vgap="8">
+          <ComboBox fx:id="scope" prefWidth="140"/>
+          <ComboBox fx:id="status" promptText="全部状态" prefWidth="135"/>
+          <TextField fx:id="keyword" promptText="搜索预约编号、器材或用途" prefWidth="270"/>
+          <Button text="重置" onAction="#resetFilters"/>
+          <Button fx:id="refreshButton" text="刷新记录" onAction="#refresh"/>
+        </FlowPane>
+        <Label fx:id="recordCount" text="正在读取个人预约…" styleClass="student-muted"/>
+        <TableView fx:id="bookings" prefHeight="260" minHeight="220">
+          <columns>
+            <TableColumn fx:id="idColumn" text="编号" prefWidth="65"/>
+            <TableColumn fx:id="equipmentColumn" text="器材" prefWidth="270"/>
+            <TableColumn fx:id="startColumn" text="借出" prefWidth="120"/>
+            <TableColumn fx:id="endColumn" text="归还" prefWidth="120"/>
+            <TableColumn fx:id="purposeColumn" text="用途" prefWidth="280"/>
+            <TableColumn fx:id="statusColumn" text="状态" prefWidth="95"/>
+          </columns>
+        </TableView>
+      </VBox>
+      <VBox spacing="10" styleClass="student-card">
+        <Label fx:id="detail" wrapText="true" styleClass="student-section"/>
+        <Label fx:id="reviewDetail" wrapText="true"/><Label fx:id="returnDetail" wrapText="true"/>
+        <Label fx:id="actionHint" wrapText="true" styleClass="student-muted"/>
+        <HBox spacing="10">
+          <Button fx:id="replacementButton" text="选择替代器材" onAction="#replaceEquipment" styleClass="student-primary"/>
+          <Button fx:id="cancelButton" text="取消申请" onAction="#cancel"/>
+        </HBox>
+      </VBox>
+    </VBox>
+  </VBox></content>
+</ScrollPane>

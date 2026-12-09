@@ -11,7 +11,8 @@ import javafx.stage.Stage;
 public class MainController {
     @FXML private StackPane content;
     @FXML private Label identity;
-    @FXML private Button equipmentButton,bookingButton,checkoutNavButton,replacementNavButton;
+    @FXML private Button equipmentButton,bookingButton,myBookingsButton,checkoutNavButton,replacementNavButton;
+    private AutoCloseable currentPage;
     @FXML private void initialize() {
         var user=UserSession.current();
         identity.setText(user.displayName()+" · "+(user.isAdmin()?"管理员":"学生"));
@@ -19,29 +20,41 @@ public class MainController {
             b.setVisible(user.isAdmin()); b.setManaged(user.isAdmin());
         }
         bookingButton.setVisible(!user.isAdmin()); bookingButton.setManaged(!user.isAdmin());
+        myBookingsButton.setVisible(!user.isAdmin()); myBookingsButton.setManaged(!user.isAdmin());
         showPage(user.isAdmin()?"equipment":"booking");
     }
     @FXML private void showEquipment(){showPage("equipment");}
     @FXML private void showBooking(){showPage("booking");}
+    @FXML private void showMyBookings(){showPage("my-bookings");}
     @FXML private void showCheckout(){showPage("checkout");}
     @FXML private void showReplacement(){showPage("replacement");}
     @FXML private void logout() throws Exception {
+        closeCurrentPage();
         UserSession.signOut(); CameraLoanApp.show((Stage)content.getScene().getWindow(),"login");
     }
     private void showPage(String page) {
         boolean admin=UserSession.current().isAdmin();
-        if ((page.equals("booking") && admin) || (!page.equals("booking") && !admin)) return;
+        boolean studentPage = page.equals("booking") || page.equals("my-bookings");
+        if ((studentPage && admin) || (!studentPage && !admin)) return;
         try {
-            Parent view=FXMLLoader.load(getClass().getResource("/views/"+page+".fxml"));
+            var loader = new FXMLLoader(getClass().getResource("/views/"+page+".fxml"));
+            Parent view=loader.load();
+            closeCurrentPage();
+            currentPage = loader.getController() instanceof AutoCloseable lifecycle ? lifecycle : null;
             content.getChildren().setAll(view);
-            for(Button b:new Button[]{equipmentButton,bookingButton,checkoutNavButton,replacementNavButton})
+            for(Button b:new Button[]{equipmentButton,bookingButton,myBookingsButton,checkoutNavButton,replacementNavButton})
                 b.getStyleClass().remove("active-nav");
             switch(page) {
                 case "equipment" -> equipmentButton.getStyleClass().add("active-nav");
                 case "booking" -> bookingButton.getStyleClass().add("active-nav");
+                case "my-bookings" -> myBookingsButton.getStyleClass().add("active-nav");
                 case "checkout" -> checkoutNavButton.getStyleClass().add("active-nav");
                 case "replacement" -> replacementNavButton.getStyleClass().add("active-nav");
             }
         } catch(Exception ex) { new Alert(Alert.AlertType.ERROR,"页面加载失败："+ex.getMessage()).showAndWait(); }
+    }
+    private void closeCurrentPage() {
+        if (currentPage != null) try { currentPage.close(); } catch (Exception ex) { ex.printStackTrace(); }
+        currentPage = null;
     }
 }

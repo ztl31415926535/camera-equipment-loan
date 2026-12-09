@@ -10,7 +10,8 @@
     </HBox>
     <HBox spacing="12">
       <Button fx:id="equipmentButton" text="器材管理" onAction="#showEquipment"/>
-      <Button fx:id="bookingButton" text="预约与我的借用" onAction="#showBooking"/>
+      <Button fx:id="bookingButton" text="器材查询与预约" onAction="#showBooking"/>
+      <Button fx:id="myBookingsButton" text="我的预约" onAction="#showMyBookings"/>
       <Button fx:id="checkoutNavButton" text="审批与借还" onAction="#showCheckout"/>
       <Button fx:id="replacementNavButton" text="故障与换机" onAction="#showReplacement"/>
     </HBox>
