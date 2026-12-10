@@ -14,6 +14,7 @@ import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.layout.VBox;
+import javafx.stage.Window;
 
 public class BookingController {
     @FXML private VBox form;
@@ -115,6 +116,8 @@ public class BookingController {
         }
         var dialog = new Alert(Alert.AlertType.CONFIRMATION,
                 "取消申请 #" + selected.id() + "？记录会保留为已取消。", ButtonType.OK, ButtonType.CANCEL);
+        Window owner = ownerWindow();
+        if (owner != null) dialog.initOwner(owner);
         if (dialog.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
         execute(() -> {
             service.cancel(selected.id());
@@ -130,6 +133,8 @@ public class BookingController {
             var dialog=new ChoiceDialog<>(data.items().getFirst(),data.items());
             dialog.setTitle("确认换机");dialog.setHeaderText("预约 #"+selected.id()+" · 原借还时段保持不变");
             dialog.setContentText("选择替代器材");
+            Window owner = ownerWindow();
+            if (owner != null) dialog.initOwner(owner);
             dialog.showAndWait().ifPresent(item -> execute(() -> {
                 replacements.replace(selected.id(),data.original(),item.id(),"学生确认同型号故障换机");return null;
             }, ignored -> refreshWithMessage("换机成功，预约已恢复为已批准。"),"换机失败，请刷新后重试。"));
@@ -209,5 +214,9 @@ public class BookingController {
                 })
                 .toList());
         updateCancelButton();
+    }
+
+    private Window ownerWindow() {
+        return bookings.getScene() == null ? null : bookings.getScene().getWindow();
     }
 }

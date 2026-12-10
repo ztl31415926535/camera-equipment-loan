@@ -33,7 +33,7 @@
       <Label text="登记故障" styleClass="section-title"/>
       <Region HBox.hgrow="ALWAYS"/>
       <Button fx:id="refreshButton" text="刷新" onAction="#refresh" styleClass="ghost"/>
-      <Button text="故障与换机记录" onAction="#showHistory" styleClass="ghost"/>
+      <Button fx:id="historyButton" text="故障与换机记录" onAction="#showHistory" styleClass="ghost"/>
     </HBox>
     <HBox spacing="10" alignment="CENTER_LEFT">
       <Label text="故障器材" styleClass="field-label"/>

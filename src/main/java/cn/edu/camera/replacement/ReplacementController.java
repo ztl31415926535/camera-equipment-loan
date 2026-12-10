@@ -6,18 +6,24 @@ import java.util.function.Consumer;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.concurrent.Task;
 import javafx.fxml.FXML;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
+import javafx.stage.Window;
 
 /** JavaFX controller for reporting equipment faults and replacing affected reservations. */
 public class ReplacementController {
     @FXML private ComboBox<EquipmentItem> faultyEquipment;
     @FXML private TextArea reason;
     @FXML private Button refreshButton;
+    @FXML private Button historyButton;
     @FXML private Button reportFaultButton;
     @FXML private Label result;
 
@@ -104,7 +110,21 @@ public class ReplacementController {
         }
         try {
             String faultReason = ReplacementService.requireReason(reason.getText());
+            ButtonType confirmType = new ButtonType("确认登记", ButtonBar.ButtonData.OK_DONE);
+            Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
+                    "器材将进入维修状态，相关已批准预约将转为待换机。\n\n故障原因：" + faultReason,
+                    confirmType, ButtonType.CANCEL);
+            Window owner = ownerWindow();
+            if (owner != null) {
+                confirm.initOwner(owner);
+            }
+            confirm.setTitle("确认登记故障");
+            confirm.setHeaderText("确认登记 " + selected.assetCode() + " · " + selected.name() + " 的故障？");
+            if (confirm.showAndWait().orElse(ButtonType.CANCEL) != confirmType) {
+                return;
+            }
             execute(() -> service.reportFault(selected.id(), faultReason), data -> {
+                reason.clear();
                 applyData(data, selected.id());
                 result.setText("故障已登记，器材已进入维修状态；共有 "
                         + data.affected().size() + " 条已批准预约需要换机。");
@@ -131,9 +151,13 @@ public class ReplacementController {
     @FXML private void showHistory() {
         execute(service::history, text -> {
             var area=new TextArea(text);area.setEditable(false);area.setPrefSize(760,440);
-            var dialog=new javafx.scene.control.Dialog<Void>();dialog.setTitle("故障与换机记录");
+            var dialog=new Dialog<Void>();dialog.setTitle("故障与换机记录");
+            Window owner = ownerWindow();
+            if (owner != null) {
+                dialog.initOwner(owner);
+            }
             dialog.getDialogPane().setContent(area);
-            dialog.getDialogPane().getButtonTypes().add(javafx.scene.control.ButtonType.CLOSE);
+            dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
             dialog.showAndWait();
         }, "历史记录读取失败。");
     }
@@ -188,7 +212,14 @@ public class ReplacementController {
         candidates.setDisable(busy);
         reason.setDisable(busy);
         refreshButton.setDisable(busy);
+        historyButton.setDisable(busy);
         reportFaultButton.setDisable(busy || faultyEquipment.getValue() == null);
+    }
+
+    private Window ownerWindow() {
+        return affectedReservations.getScene() == null
+                ? null
+                : affectedReservations.getScene().getWindow();
     }
 
     private static ReadOnlyStringWrapper text(Object value) {
