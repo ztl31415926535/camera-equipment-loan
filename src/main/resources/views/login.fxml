@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?><?import javafx.scene.layout.*?><?import javafx.geometry.Insets?>
 <StackPane xmlns:fx="http://javafx.com/fxml/1" fx:controller="cn.edu.camera.auth.LoginController" styleClass="login-background">
-  <VBox maxWidth="460" maxHeight="520" spacing="20" styleClass="login-card">
+  <VBox fx:id="loginCard" maxWidth="460" maxHeight="520" spacing="20" styleClass="login-card">
     <padding><Insets top="38" right="40" bottom="38" left="40"/></padding>
     <VBox spacing="6">
       <Label text="学院影像 · 器材借用" styleClass="title"/>
