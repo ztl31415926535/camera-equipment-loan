@@ -7,7 +7,8 @@
   <padding><Insets top="22" right="26" bottom="22" left="26"/></padding>
   <VBox styleClass="page-header">
     <Label text="故障与换机" styleClass="page-title"/>
-    <Label text="登记故障，并查看需要换机的预约。已领用器材请先回收并登记归还。" wrapText="true" styleClass="page-subtitle"/>
+    <Label text="登记故障并查看候选器材；替代器材由学生确认，已领用器材请先登记归还。"
+           wrapText="true" styleClass="page-subtitle"/>
   </VBox>
 
   <HBox spacing="12" styleClass="workflow-steps">
@@ -75,7 +76,6 @@
             <TableColumn fx:id="candidateModelColumn" text="型号" prefWidth="120"/>
           </columns>
         </TableView>
-        <Label text="学生在“我的预约”中选择并确认替代器材。" wrapText="true" styleClass="muted"/>
       </VBox>
     </items>
   </SplitPane>

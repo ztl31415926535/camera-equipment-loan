@@ -258,27 +258,6 @@
     -fx-text-fill: #243d52;
 }
 
-.table-cell.status-available {
-    -fx-text-fill: #1a7f37;
-    -fx-font-weight: bold;
-}
-
-.table-cell.status-maintenance {
-    -fx-text-fill: #b45309;
-    -fx-font-weight: bold;
-}
-
-.table-cell.status-retired {
-    -fx-text-fill: #6b7280;
-}
-
-.table-row-cell:selected .table-cell,
-.table-row-cell:selected .table-cell.status-available,
-.table-row-cell:selected .table-cell.status-maintenance,
-.table-row-cell:selected .table-cell.status-retired {
-    -fx-text-fill: #ffffff;
-}
-
 .status-strip,
 .detail-strip {
     -fx-background-color: #eef5f8;
@@ -301,6 +280,49 @@
     -fx-padding: 7 12 7 12;
     -fx-text-fill: #175c6e;
     -fx-font-weight: bold;
+}
+
+.record-chip,
+.status-chip {
+    -fx-background-color: #edf3f7;
+    -fx-background-radius: 999;
+    -fx-padding: 5 10 5 10;
+    -fx-text-fill: #36536a;
+    -fx-font-weight: bold;
+}
+
+.status-chip {
+    -fx-background-color: #dceef2;
+    -fx-text-fill: #165c6e;
+}
+
+.lifecycle-grid {
+    -fx-background-color: #ffffff;
+    -fx-background-radius: 9;
+    -fx-border-color: #dce5ee;
+    -fx-border-radius: 9;
+    -fx-padding: 11 13 11 13;
+}
+
+.lifecycle-title {
+    -fx-text-fill: #60758a;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
+.lifecycle-value {
+    -fx-text-fill: #213f56;
+    -fx-font-weight: bold;
+}
+
+.detail-notes {
+    -fx-background-color: #f5f8fb;
+    -fx-background-radius: 8;
+    -fx-padding: 9 11 9 11;
+}
+
+.detail-note {
+    -fx-text-fill: #405c72;
 }
 
 .nav-bar {

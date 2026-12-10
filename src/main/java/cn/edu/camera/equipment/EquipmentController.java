@@ -74,17 +74,11 @@ public class EquipmentController {
             @Override
             protected void updateItem(EquipmentStatus item, boolean empty) {
                 super.updateItem(item, empty);
-                getStyleClass().removeAll("status-available", "status-maintenance", "status-retired");
                 if (empty || item == null) {
                     setText(null);
                     return;
                 }
                 setText(EquipmentService.statusLabel(item));
-                getStyleClass().add(switch (item) {
-                    case AVAILABLE -> "status-available";
-                    case MAINTENANCE -> "status-maintenance";
-                    case RETIRED -> "status-retired";
-                });
             }
         });
 

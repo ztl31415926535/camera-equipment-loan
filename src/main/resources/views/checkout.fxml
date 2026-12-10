@@ -35,14 +35,38 @@
     </TableView>
   </VBox>
 
-  <VBox spacing="9" styleClass="detail-card">
-    <Label text="当前记录" styleClass="section-title"/>
-    <Label fx:id="detail" wrapText="true" minHeight="76" maxWidth="Infinity" styleClass="detail-strip"/>
+  <VBox spacing="10" styleClass="detail-card">
+    <HBox alignment="CENTER_LEFT" spacing="8">
+      <Label text="处理详情" styleClass="section-title"/>
+      <Region HBox.hgrow="ALWAYS"/>
+      <Label fx:id="detailId" text="未选择记录" styleClass="record-chip"/>
+      <Label fx:id="detailStatus" visible="false" managed="false" styleClass="status-chip"/>
+    </HBox>
+    <Label fx:id="detailHint" text="选择一条记录，查看它的审批、领用和归还进度。"
+           wrapText="true" maxWidth="Infinity" styleClass="muted"/>
+    <GridPane fx:id="lifecycleGrid" hgap="12" vgap="5" visible="false" managed="false"
+              styleClass="lifecycle-grid">
+      <columnConstraints>
+        <ColumnConstraints percentWidth="33.333" hgrow="ALWAYS"/>
+        <ColumnConstraints percentWidth="33.333" hgrow="ALWAYS"/>
+        <ColumnConstraints percentWidth="33.334" hgrow="ALWAYS"/>
+      </columnConstraints>
+      <Label text="审批" GridPane.columnIndex="0" GridPane.rowIndex="0" styleClass="lifecycle-title"/>
+      <Label text="领用" GridPane.columnIndex="1" GridPane.rowIndex="0" styleClass="lifecycle-title"/>
+      <Label text="归还" GridPane.columnIndex="2" GridPane.rowIndex="0" styleClass="lifecycle-title"/>
+      <Label fx:id="reviewTime" GridPane.columnIndex="0" GridPane.rowIndex="1" styleClass="lifecycle-value"/>
+      <Label fx:id="checkedOutTime" GridPane.columnIndex="1" GridPane.rowIndex="1" styleClass="lifecycle-value"/>
+      <Label fx:id="returnedTime" GridPane.columnIndex="2" GridPane.rowIndex="1" styleClass="lifecycle-value"/>
+    </GridPane>
+    <VBox fx:id="detailNotes" spacing="5" visible="false" managed="false" styleClass="detail-notes">
+      <Label fx:id="reviewNoteDetail" wrapText="true" maxWidth="Infinity" styleClass="detail-note"/>
+      <Label fx:id="returnNoteDetail" wrapText="true" maxWidth="Infinity" styleClass="detail-note"/>
+    </VBox>
   </VBox>
 
-  <VBox spacing="10" styleClass="section-card">
-    <Label text="处理记录" styleClass="section-title"/>
-    <Label text="审批备注 / 归还验收" styleClass="field-label"/>
+  <VBox fx:id="actionCard" spacing="10" visible="false" managed="false" styleClass="section-card">
+    <Label fx:id="actionTitle" text="处理记录" styleClass="section-title"/>
+    <Label fx:id="noteLabel" text="审批备注" styleClass="field-label"/>
     <TextArea fx:id="note" prefRowCount="2" wrapText="true"/>
     <HBox styleClass="action-bar">
       <Button fx:id="approveButton" text="批准申请" onAction="#approve" disable="true" styleClass="primary"/>
