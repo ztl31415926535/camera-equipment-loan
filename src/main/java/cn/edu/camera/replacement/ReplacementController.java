@@ -1,6 +1,8 @@
 package cn.edu.camera.replacement;
 
+import cn.edu.camera.ui.UiMotion;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -16,6 +18,8 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.stage.Window;
 
 /** JavaFX controller for reporting equipment faults and replacing affected reservations. */
@@ -26,6 +30,11 @@ public class ReplacementController {
     @FXML private Button historyButton;
     @FXML private Button reportFaultButton;
     @FXML private Label result;
+    @FXML private HBox workflowStepOne;
+    @FXML private HBox workflowStepTwo;
+    @FXML private HBox workflowStepThree;
+    @FXML private Region workflowLineOne;
+    @FXML private Region workflowLineTwo;
 
     @FXML private TableView<AffectedReservation> affectedReservations;
     @FXML private TableColumn<AffectedReservation, String> reservationIdColumn;
@@ -72,6 +81,7 @@ public class ReplacementController {
                 (observable, previous, current) -> loadCandidates(current));
         candidates.getSelectionModel().selectedItemProperty().addListener(
                 (observable, previous, current) -> updateActions());
+        updateWorkflow(1);
         refresh();
     }
 
@@ -91,6 +101,7 @@ public class ReplacementController {
         if (selected == null) {
             affectedReservations.getItems().clear();
             updateActions();
+            updateWorkflow(1);
             return;
         }
         execute(() -> service.load(selected.id()), data -> {
@@ -128,6 +139,7 @@ public class ReplacementController {
                 applyData(data, selected.id());
                 result.setText("故障已登记，器材已进入维修状态；共有 "
                         + data.affected().size() + " 条已批准预约需要换机。");
+                UiMotion.playSuccessFocus(result);
             }, "故障登记结果未确认，请刷新后核对状态。");
         } catch (IllegalArgumentException ex) {
             result.setText(ex.getMessage());
@@ -138,8 +150,12 @@ public class ReplacementController {
         candidates.getItems().clear();
         updateActions();
         if (reservation == null || applyingData) {
+            if (!applyingData) {
+                updateWorkflow(affectedReservations.getItems().isEmpty() ? 1 : 2);
+            }
             return;
         }
+        updateWorkflow(3);
         execute(() -> service.candidates(reservation.id()), items -> {
             candidates.getItems().setAll(items);
             result.setText(items.isEmpty()
@@ -176,6 +192,14 @@ public class ReplacementController {
             applyingData = false;
         }
         updateActions();
+        updateWorkflow(data.affected().isEmpty() ? 1 : 2);
+    }
+
+    private void updateWorkflow(int currentStep) {
+        UiMotion.updateWorkflow(
+                currentStep,
+                List.of(workflowStepOne, workflowStepTwo, workflowStepThree),
+                List.of(workflowLineOne, workflowLineTwo));
     }
 
     private <T> void execute(Callable<T> action, Consumer<T> success, String failurePrefix) {

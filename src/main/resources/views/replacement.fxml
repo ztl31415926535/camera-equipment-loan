@@ -12,17 +12,17 @@
   </VBox>
 
   <HBox spacing="12" styleClass="workflow-steps">
-    <HBox styleClass="workflow-step">
+    <HBox fx:id="workflowStepOne" styleClass="workflow-step">
       <Label text="1" styleClass="step-number"/>
       <Label text="选择并登记故障" styleClass="step-label"/>
     </HBox>
-    <Region styleClass="workflow-line" minHeight="2" prefHeight="2" maxHeight="2" HBox.hgrow="ALWAYS"/>
-    <HBox styleClass="workflow-step">
+    <Region fx:id="workflowLineOne" styleClass="workflow-line" minHeight="2" prefHeight="2" maxHeight="2" HBox.hgrow="ALWAYS"/>
+    <HBox fx:id="workflowStepTwo" styleClass="workflow-step">
       <Label text="2" styleClass="step-number"/>
       <Label text="选择受影响预约" styleClass="step-label"/>
     </HBox>
-    <Region styleClass="workflow-line" minHeight="2" prefHeight="2" maxHeight="2" HBox.hgrow="ALWAYS"/>
-    <HBox styleClass="workflow-step">
+    <Region fx:id="workflowLineTwo" styleClass="workflow-line" minHeight="2" prefHeight="2" maxHeight="2" HBox.hgrow="ALWAYS"/>
+    <HBox fx:id="workflowStepThree" styleClass="workflow-step">
       <Label text="3" styleClass="step-number"/>
       <Label text="查看可用替代器材" styleClass="step-label"/>
     </HBox>

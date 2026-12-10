@@ -6,13 +6,15 @@ import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.control.*;
-import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
+import javafx.scene.shape.Rectangle;
 import javafx.stage.Stage;
 
 public class MainController {
     @FXML private StackPane content;
-    @FXML private HBox navBar;
+    @FXML private Pane navShell;
+    @FXML private Rectangle navIndicator;
     @FXML private Label identity;
     @FXML private Button equipmentButton,checkoutNavButton,replacementNavButton;
     private String currentPage;
@@ -20,8 +22,8 @@ public class MainController {
     @FXML private void initialize() {
         var user=UserSession.current();
         identity.setText(user.displayName()+" · "+(user.isAdmin()?"管理员":"学生"));
-        navBar.setVisible(user.isAdmin());
-        navBar.setManaged(user.isAdmin());
+        navShell.setVisible(user.isAdmin());
+        navShell.setManaged(user.isAdmin());
         showPage(user.isAdmin()?"equipment":"booking");
     }
     @FXML private void showEquipment(){showPage("equipment");}
@@ -49,7 +51,7 @@ public class MainController {
             };
             if (activeButton != null) {
                 activeButton.getStyleClass().add("active-nav");
-                UiMotion.emphasize(activeButton);
+                UiMotion.moveNavIndicator(navShell, navIndicator, activeButton, currentPage != null);
             }
 
             currentPage = page;

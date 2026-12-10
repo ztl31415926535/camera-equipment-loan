@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<?import javafx.scene.control.*?><?import javafx.scene.layout.*?><?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?><?import javafx.scene.layout.*?><?import javafx.geometry.Insets?><?import javafx.scene.shape.Rectangle?>
 <BorderPane xmlns:fx="http://javafx.com/fxml/1" fx:controller="cn.edu.camera.MainController" styleClass="app-shell">
   <top><VBox spacing="12" styleClass="header">
     <padding><Insets top="18" right="26" bottom="15" left="26"/></padding>
@@ -8,11 +8,15 @@
       <Region HBox.hgrow="ALWAYS"/><Label fx:id="identity" styleClass="identity-chip"/>
       <Button text="退出登录" onAction="#logout" styleClass="ghost"/>
     </HBox>
-    <HBox fx:id="navBar" styleClass="nav-bar">
-      <Button fx:id="equipmentButton" text="器材管理" onAction="#showEquipment" styleClass="nav-button"/>
-      <Button fx:id="checkoutNavButton" text="审批与借还" onAction="#showCheckout" styleClass="nav-button"/>
-      <Button fx:id="replacementNavButton" text="故障与换机" onAction="#showReplacement" styleClass="nav-button"/>
-    </HBox>
+    <Pane fx:id="navShell" styleClass="nav-shell">
+      <Rectangle fx:id="navIndicator" visible="false" managed="false" mouseTransparent="true"
+                 arcWidth="18" arcHeight="18" styleClass="nav-indicator"/>
+      <HBox styleClass="nav-bar">
+        <Button fx:id="equipmentButton" text="器材管理" onAction="#showEquipment" styleClass="nav-button"/>
+        <Button fx:id="checkoutNavButton" text="审批与借还" onAction="#showCheckout" styleClass="nav-button"/>
+        <Button fx:id="replacementNavButton" text="故障与换机" onAction="#showReplacement" styleClass="nav-button"/>
+      </HBox>
+    </Pane>
   </VBox></top>
   <center><StackPane fx:id="content" styleClass="content-host"/></center>
 </BorderPane>

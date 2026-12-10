@@ -1,6 +1,7 @@
 package cn.edu.camera.checkout;
 
 import cn.edu.camera.model.ReservationStatus;
+import cn.edu.camera.ui.UiMotion;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -204,6 +205,7 @@ public class CheckoutController {
             allReservations = list;
             applyFilter(selectedId);
             result.setText(message + "当前共 " + list.size() + " 条记录。");
+            UiMotion.playSuccessFocus(result);
         }, "刷新借还记录失败。");
     }
 
