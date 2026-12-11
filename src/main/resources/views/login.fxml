@@ -1,21 +1,58 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<?import javafx.scene.control.*?><?import javafx.scene.layout.*?><?import javafx.geometry.Insets?>
-<StackPane xmlns:fx="http://javafx.com/fxml/1" fx:controller="cn.edu.camera.auth.LoginController" styleClass="login-background">
-  <VBox fx:id="loginCard" maxWidth="460" maxHeight="520" spacing="20" styleClass="login-card">
-    <padding><Insets top="38" right="40" bottom="38" left="40"/></padding>
-    <VBox spacing="6">
-      <Label text="学院影像 · 器材借用" styleClass="title"/>
-      <Label text="预约拍摄器材，查看借用进度。" wrapText="true" styleClass="muted"/>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<StackPane xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="cn.edu.camera.auth.LoginController"
+           styleClass="login-split" stylesheets="@../styles/upgrade.css">
+  <HBox>
+    <VBox styleClass="brand-panel" HBox.hgrow="ALWAYS" spacing="18" alignment="CENTER_LEFT">
+      <Label text="学院影像器材" styleClass="brand-title"/>
+      <Label text="预约与借还系统" styleClass="brand-sub" wrapText="true"/>
+      <Region VBox.vgrow="ALWAYS"/>
+      <Label text="JavaFX · MySQL　课程作业" styleClass="brand-foot"/>
     </VBox>
-    <VBox spacing="7">
-      <Label text="账号" styleClass="field-label"/>
-      <TextField fx:id="username" promptText="请输入学生或管理员账号"/>
-    </VBox>
-    <VBox spacing="7">
-      <Label text="密码" styleClass="field-label"/>
-      <PasswordField fx:id="password" promptText="请输入密码" onAction="#login"/>
-    </VBox>
-    <Button fx:id="loginButton" text="登录" onAction="#login" defaultButton="true" maxWidth="Infinity" styleClass="primary"/>
-    <Label fx:id="message" text="请使用学院分配的账号登录。" wrapText="true" styleClass="status-strip"/>
-  </VBox>
+    <StackPane prefWidth="560" minWidth="500">
+      <VBox styleClass="login-card" maxWidth="380" maxHeight="-Infinity">
+        <Label text="账号登录" styleClass="login-title"/>
+        <Label text="请选择身份" styleClass="form-hint"/>
+        <HBox spacing="10">
+          <ToggleButton fx:id="roleStudent" text="学生" styleClass="role-chip" selected="true" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+          <ToggleButton fx:id="roleAdmin" text="管理员" styleClass="role-chip" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+        </HBox>
+
+        <VBox fx:id="studentFields" spacing="6">
+          <Label text="账号" styleClass="field-label"/>
+          <TextField fx:id="username" promptText="学生账号"/>
+          <Label text="密码" styleClass="field-label"/>
+          <PasswordField fx:id="password" promptText="登录密码" onAction="#login"/>
+        </VBox>
+
+        <VBox fx:id="adminFields" spacing="6" visible="false" managed="false">
+          <Label text="管理员账号" styleClass="field-label"/>
+          <Label text="admin_demo" styleClass="block-hint"/>
+          <Label text="密码" styleClass="field-label"/>
+          <PasswordField fx:id="adminPassword" promptText="管理员密码" onAction="#login"/>
+        </VBox>
+
+        <Label fx:id="message" text="" wrapText="true" styleClass="form-hint"/>
+        <Button fx:id="loginButton" text="登 录" onAction="#login" defaultButton="true" maxWidth="Infinity" styleClass="primary"/>
+        <Button fx:id="registerToggle" text="没有账号？立即注册" onAction="#toggleRegister" styleClass="link-button"/>
+
+        <VBox fx:id="registerFields" spacing="6" visible="false" managed="false">
+          <Separator/>
+          <Label text="注册新账号" styleClass="card-title"/>
+          <Label text="姓名或昵称" styleClass="field-label"/>
+          <TextField fx:id="displayName" promptText="姓名"/>
+          <Label text="确认密码" styleClass="field-label"/>
+          <PasswordField fx:id="confirm" promptText="再次输入密码"/>
+          <Label text="账号 3–32 位，密码至少 6 位。" styleClass="form-hint" wrapText="true"/>
+          <Button fx:id="registerButton" text="注册并登录" onAction="#register" maxWidth="Infinity"/>
+        </VBox>
+
+        <Label text="演示账号：student_demo / Student@123　admin_demo / Admin@123" styleClass="login-foot" wrapText="true"/>
+      </VBox>
+    </StackPane>
+  </HBox>
 </StackPane>

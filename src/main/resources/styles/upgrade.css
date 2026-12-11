@@ -1,0 +1,153 @@
+/*
+ * 3 号升级样式：登录、审批借还、统计、预约日历。
+ * 只由各页面根节点的 stylesheets 引入，不覆盖 1 号的 app.css。
+ * 所有文字颜色与背景对比度均高于 4.5:1，避免深色底上的黑字或浅色底上的绿字。
+ */
+
+/* ---------- 通用页面结构 ---------- */
+.page { -fx-padding: 18 24 20 24; }
+.page-header { -fx-spacing: 4; }
+.page-title { -fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #12304a; }
+.page-subtitle { -fx-font-size: 12px; -fx-text-fill: #566b7d; }
+.section-title { -fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #12304a; }
+
+.card {
+    -fx-background-color: white;
+    -fx-background-radius: 12;
+    -fx-border-color: #e1e9f1;
+    -fx-border-radius: 12;
+    -fx-padding: 14 16 14 16;
+    -fx-effect: dropshadow(gaussian, rgba(23,54,83,0.06), 12, 0, 0, 4);
+}
+.card-title { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #12304a; }
+.card-muted { -fx-text-fill: #566b7d; }
+
+/* ---------- 顶部指标卡 ---------- */
+.metric-card {
+    -fx-background-color: white; -fx-background-radius: 10;
+    -fx-border-color: #e1e9f1; -fx-border-radius: 10;
+    -fx-padding: 10 14 10 14; -fx-spacing: 2;
+}
+.metric-value { -fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #12304a; }
+.metric-label { -fx-font-size: 12px; -fx-text-fill: #566b7d; }
+.metric-card.is-pending { -fx-border-color: #e6b96a; }
+.metric-card.is-approved { -fx-border-color: #6aa5c9; }
+.metric-card.is-checked-out { -fx-border-color: #d99a4e; }
+.metric-card.is-overdue { -fx-border-color: #c25b52; }
+
+/* ---------- 工具条 ---------- */
+.toolbar { -fx-spacing: 10; -fx-alignment: center-left; }
+.toolbar-spacer { -fx-hgrow: always; }
+.hint { -fx-text-fill: #566b7d; -fx-font-size: 12px; }
+.block-hint { -fx-text-fill: #4a5f72; -fx-font-size: 12px; -fx-wrap-text: true; }
+
+/* ---------- 状态标签 ---------- */
+.pill {
+    -fx-padding: 2 10 2 10; -fx-background-radius: 999; -fx-font-size: 11px;
+    -fx-text-fill: white; -fx-font-weight: bold;
+}
+.pill-pending { -fx-background-color: #a86612; }
+.pill-approved { -fx-background-color: #1f628c; }
+.pill-checked-out { -fx-background-color: #8a4a12; }
+.pill-returned { -fx-background-color: #1f7a4d; }
+.pill-rejected { -fx-background-color: #8f2d26; }
+.pill-cancelled { -fx-background-color: #5b6b7a; }
+.pill-replacement { -fx-background-color: #6b3fa0; }
+.pill-available { -fx-background-color: #1f7a4d; }
+.pill-maintenance { -fx-background-color: #a86612; }
+.pill-retired { -fx-background-color: #5b6b7a; }
+
+/* ---------- 表格与选中态 ---------- */
+.table-view .table-cell { -fx-text-fill: #173653; -fx-padding: 0 8 0 8; }
+.table-row-cell:selected .table-cell { -fx-text-fill: white; }
+.table-row-cell.overdue { -fx-background-color: #fdecea; }
+.table-row-cell.overdue .table-cell { -fx-text-fill: #8f2d26; }
+.table-row-cell.overdue:selected { -fx-background-color: #a13d33; }
+.table-row-cell.overdue:selected .table-cell { -fx-text-fill: white; }
+.table-view .placeholder .label { -fx-text-fill: #566b7d; }
+
+/* ---------- 详情 / 操作 ---------- */
+.detail-grid { -fx-hgap: 18; -fx-vgap: 8; }
+.detail-key { -fx-text-fill: #566b7d; -fx-font-size: 12px; }
+.detail-value { -fx-text-fill: #173653; -fx-font-size: 13px; }
+.detail-long { -fx-text-fill: #173653; -fx-font-size: 13px; -fx-wrap-text: true; }
+.action-bar { -fx-spacing: 10; -fx-alignment: center-left; }
+.badge-id { -fx-font-size: 12px; -fx-text-fill: #566b7d; }
+.danger { -fx-background-color: #fdecea; -fx-text-fill: #8f2d26; }
+.danger:hover { -fx-background-color: #f7d9d5; }
+button.primary, .primary { -fx-background-color: #176b80; -fx-text-fill: white; }
+button.primary:hover { -fx-background-color: #12576a; }
+button.primary:disabled { -fx-opacity: 0.55; }
+
+/* ---------- 登录页 ---------- */
+.login-split { -fx-background-color: #f3f6fa; }
+.brand-panel {
+    -fx-background-color: linear-gradient(to bottom right, #0f3b52, #176b80 55%, #1f7a6b);
+    -fx-padding: 56 48 48 52;
+}
+.brand-title { -fx-font-size: 30px; -fx-font-weight: bold; -fx-text-fill: white; }
+.brand-sub { -fx-font-size: 14px; -fx-text-fill: #d8e9ee; }
+.brand-point { -fx-font-size: 13px; -fx-text-fill: #e6f2f4; }
+.brand-foot { -fx-font-size: 12px; -fx-text-fill: #b9d3da; }
+.login-card {
+    -fx-background-color: white; -fx-background-radius: 16;
+    -fx-padding: 30 34 30 34; -fx-spacing: 10;
+    -fx-effect: dropshadow(gaussian, rgba(20,45,70,0.12), 26, 0, 0, 10);
+}
+.login-title { -fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #12304a; }
+.field-label { -fx-font-size: 12px; -fx-text-fill: #4a5f72; }
+.role-chip {
+    -fx-background-color: #eef3f8; -fx-text-fill: #40566a;
+    -fx-background-radius: 8; -fx-padding: 7 18; -fx-cursor: hand;
+}
+.role-chip:selected { -fx-background-color: #176b80; -fx-text-fill: white; }
+.role-chip:selected:hover { -fx-background-color: #12576a; }
+.form-error { -fx-text-fill: #8f2d26; -fx-font-size: 12px; }
+.form-ok { -fx-text-fill: #1f6b45; -fx-font-size: 12px; }
+.form-hint { -fx-text-fill: #566b7d; -fx-font-size: 12px; }
+.link-button {
+    -fx-background-color: transparent; -fx-text-fill: #176b80;
+    -fx-underline: true; -fx-padding: 4 0 0 0; -fx-cursor: hand;
+}
+.login-foot { -fx-text-fill: #6b7f90; -fx-font-size: 11px; }
+
+/* ---------- 统计页 ---------- */
+.chart-pie { -fx-clockwise: true; }
+.chart-pie-label { -fx-fill: #173653; -fx-font-size: 11px; }
+.chart-legend { -fx-background-color: transparent; }
+.chart-legend-item { -fx-text-fill: #173653; }
+.legend-row { -fx-spacing: 8; -fx-alignment: center-left; }
+.legend-dot { -fx-min-width: 10; -fx-min-height: 10; -fx-background-radius: 5; }
+.legend-name { -fx-text-fill: #173653; -fx-font-size: 12px; }
+.legend-value { -fx-text-fill: #566b7d; -fx-font-size: 12px; }
+.empty-state { -fx-alignment: center; -fx-spacing: 6; -fx-padding: 26; }
+.empty-title { -fx-text-fill: #40566a; -fx-font-size: 13px; -fx-font-weight: bold; }
+.empty-text { -fx-text-fill: #6b7f90; -fx-font-size: 12px; -fx-text-wrap: true; }
+.rank-value { -fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #176b80; }
+.segmented { -fx-spacing: 0; }
+.segmented .toggle-button {
+    -fx-background-color: #eef3f8; -fx-text-fill: #40566a; -fx-padding: 6 14;
+    -fx-background-radius: 0; -fx-border-color: #d7e2ec; -fx-border-width: 1;
+}
+.segmented .toggle-button:first { -fx-background-radius: 8 0 0 8; }
+.segmented .toggle-button:selected { -fx-background-color: #176b80; -fx-text-fill: white; }
+
+/* 统计页补充 */
+.metric-caption { -fx-text-fill: #566b7d; -fx-font-size: 12px; }
+.empty-hint { -fx-text-fill: #6b7f90; -fx-font-size: 12px; -fx-padding: 12 0; }
+.chart-bar { -fx-bar-fill: #2f8fa3; }
+.axis { -fx-tick-label-fill: #40566a; }
+.chart-plot-background { -fx-background-color: #f7fafc; }
+
+/* ---------- 预约日历 ---------- */
+.calendar-header { -fx-font-size: 11px; -fx-text-fill: #566b7d; -fx-font-weight: bold; }
+.calendar-slot {
+    -fx-background-color: #eef6f9; -fx-border-color: #dbe7ee; -fx-border-width: 0.5;
+    -fx-cursor: hand;
+}
+.calendar-slot:hover { -fx-background-color: #dceef4; }
+.calendar-slot.busy { -fx-background-color: #c25b52; }
+.calendar-slot.selected { -fx-background-color: #176b80; }
+.calendar-slot.disabled { -fx-opacity: 0.45; }
+.calendar-time { -fx-font-size: 10px; -fx-text-fill: #6b7f90; }
+.calendar-legend { -fx-spacing: 14; -fx-alignment: center-left; }

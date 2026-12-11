@@ -2,79 +2,112 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<ScrollPane xmlns:fx="http://javafx.com/fxml/1"
-            fx:controller="cn.edu.camera.checkout.CheckoutController"
-            fitToWidth="true" hbarPolicy="NEVER" styleClass="page-scroll">
-<content>
-<VBox spacing="14" styleClass="page">
-  <padding><Insets top="22" right="26" bottom="26" left="26"/></padding>
+
+<VBox xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="cn.edu.camera.checkout.CheckoutController"
+      styleClass="page" stylesheets="@../styles/upgrade.css" spacing="12">
+  <padding><Insets top="16" right="22" bottom="14" left="22"/></padding>
 
   <VBox styleClass="page-header">
-    <Label text="审批、领用与归还" styleClass="page-title"/>
-    <Label text="按申请状态处理审批、领用和归还记录。" wrapText="true" styleClass="page-subtitle"/>
+    <Label text="审批与借还" styleClass="page-title"/>
+    <Label text="审批预约，登记领用和归还。"
+           styleClass="page-subtitle" wrapText="true"/>
   </VBox>
 
-  <VBox spacing="10" styleClass="data-card" VBox.vgrow="ALWAYS">
-    <HBox styleClass="toolbar">
-      <Label text="显示" styleClass="field-label"/>
-      <ComboBox fx:id="filter" prefWidth="200"/>
-      <Button fx:id="refreshButton" text="刷新" onAction="#refresh" styleClass="ghost"/>
-      <Region HBox.hgrow="ALWAYS"/>
-    </HBox>
-    <Label fx:id="result" text="正在读取审批与借还数据…" wrapText="true" maxWidth="Infinity" styleClass="status-strip"/>
-    <TableView fx:id="reservations" VBox.vgrow="ALWAYS" minHeight="300" prefHeight="300">
-      <columns>
-        <TableColumn fx:id="idColumn" text="编号" prefWidth="55"/>
-        <TableColumn fx:id="studentColumn" text="学生" prefWidth="85"/>
-        <TableColumn fx:id="equipmentColumn" text="器材" prefWidth="175"/>
-        <TableColumn fx:id="startColumn" text="借出" prefWidth="125"/>
-        <TableColumn fx:id="endColumn" text="归还" prefWidth="125"/>
-        <TableColumn fx:id="purposeColumn" text="用途" prefWidth="210"/>
-        <TableColumn fx:id="statusColumn" text="状态" prefWidth="120"/>
-      </columns>
-    </TableView>
-  </VBox>
-
-  <VBox spacing="10" styleClass="detail-card">
-    <HBox alignment="CENTER_LEFT" spacing="8">
-      <Label text="处理详情" styleClass="section-title"/>
-      <Region HBox.hgrow="ALWAYS"/>
-      <Label fx:id="detailId" text="未选择记录" styleClass="record-chip"/>
-      <Label fx:id="detailStatus" visible="false" managed="false" styleClass="status-chip"/>
-    </HBox>
-    <Label fx:id="detailHint" text="选择一条记录，查看它的审批、领用和归还进度。"
-           wrapText="true" maxWidth="Infinity" styleClass="muted"/>
-    <GridPane fx:id="lifecycleGrid" hgap="12" vgap="5" visible="false" managed="false"
-              styleClass="lifecycle-grid">
-      <columnConstraints>
-        <ColumnConstraints percentWidth="33.333" hgrow="ALWAYS"/>
-        <ColumnConstraints percentWidth="33.333" hgrow="ALWAYS"/>
-        <ColumnConstraints percentWidth="33.334" hgrow="ALWAYS"/>
-      </columnConstraints>
-      <Label text="审批" GridPane.columnIndex="0" GridPane.rowIndex="0" styleClass="lifecycle-title"/>
-      <Label text="领用" GridPane.columnIndex="1" GridPane.rowIndex="0" styleClass="lifecycle-title"/>
-      <Label text="归还" GridPane.columnIndex="2" GridPane.rowIndex="0" styleClass="lifecycle-title"/>
-      <Label fx:id="reviewTime" GridPane.columnIndex="0" GridPane.rowIndex="1" styleClass="lifecycle-value"/>
-      <Label fx:id="checkedOutTime" GridPane.columnIndex="1" GridPane.rowIndex="1" styleClass="lifecycle-value"/>
-      <Label fx:id="returnedTime" GridPane.columnIndex="2" GridPane.rowIndex="1" styleClass="lifecycle-value"/>
-    </GridPane>
-    <VBox fx:id="detailNotes" spacing="5" visible="false" managed="false" styleClass="detail-notes">
-      <Label fx:id="reviewNoteDetail" wrapText="true" maxWidth="Infinity" styleClass="detail-note"/>
-      <Label fx:id="returnNoteDetail" wrapText="true" maxWidth="Infinity" styleClass="detail-note"/>
+  <HBox spacing="12">
+    <VBox styleClass="metric-card" HBox.hgrow="ALWAYS">
+      <Label fx:id="metricPending" text="0" styleClass="metric-value"/>
+      <Label text="待审批" styleClass="metric-label"/>
     </VBox>
-  </VBox>
+    <VBox styleClass="metric-card" HBox.hgrow="ALWAYS">
+      <Label fx:id="metricApproved" text="0" styleClass="metric-value"/>
+      <Label text="已批准 · 待领用" styleClass="metric-label"/>
+    </VBox>
+    <VBox styleClass="metric-card" HBox.hgrow="ALWAYS">
+      <Label fx:id="metricCheckedOut" text="0" styleClass="metric-value"/>
+      <Label text="已领用 · 待归还" styleClass="metric-label"/>
+    </VBox>
+    <VBox styleClass="metric-card" HBox.hgrow="ALWAYS">
+      <Label fx:id="metricOverdue" text="0" styleClass="metric-value"/>
+      <Label text="逾期未还" styleClass="metric-label"/>
+    </VBox>
+  </HBox>
 
-  <VBox fx:id="actionCard" spacing="10" visible="false" managed="false" styleClass="section-card">
-    <Label fx:id="actionTitle" text="处理记录" styleClass="section-title"/>
-    <Label fx:id="noteLabel" text="审批备注" styleClass="field-label"/>
-    <TextArea fx:id="note" prefRowCount="2" wrapText="true"/>
-    <HBox styleClass="action-bar">
-      <Button fx:id="approveButton" text="批准申请" onAction="#approve" disable="true" styleClass="primary"/>
-      <Button fx:id="rejectButton" text="拒绝申请" onAction="#reject" disable="true" styleClass="danger"/>
-      <Button fx:id="checkoutButton" text="登记领用" onAction="#checkOut" disable="true" styleClass="primary"/>
-      <Button fx:id="returnButton" text="归还验收" onAction="#returnEquipment" disable="true" styleClass="primary"/>
+  <HBox styleClass="toolbar" spacing="8">
+    <Label text="筛选" styleClass="hint"/>
+    <HBox styleClass="segmented" spacing="0">
+      <ToggleButton fx:id="filterAll" text="全部" selected="true"/>
+      <ToggleButton fx:id="filterPending" text="待审批"/>
+      <ToggleButton fx:id="filterApproved" text="已批准"/>
+      <ToggleButton fx:id="filterCheckedOut" text="已领用"/>
+      <ToggleButton fx:id="filterReplacement" text="待换机"/>
+      <ToggleButton fx:id="filterFinished" text="已结束"/>
     </HBox>
-  </VBox>
+    <Region HBox.hgrow="ALWAYS"/>
+    <Label fx:id="countHint" text="" styleClass="hint"/>
+    <Button fx:id="refreshButton" text="刷新" onAction="#refresh"/>
+    <Button fx:id="exportButton" text="导出 CSV" onAction="#exportCsv" disable="true"/>
+  </HBox>
+
+  <HBox spacing="12" VBox.vgrow="ALWAYS">
+    <VBox spacing="8" HBox.hgrow="ALWAYS">
+      <TableView fx:id="reservations" VBox.vgrow="ALWAYS" prefHeight="300">
+        <placeholder>
+          <Label text="没有符合筛选条件的预约记录。" styleClass="hint"/>
+        </placeholder>
+        <columns>
+          <TableColumn fx:id="idColumn" text="编号" prefWidth="58" minWidth="52"/>
+          <TableColumn fx:id="studentColumn" text="学生" prefWidth="108"/>
+          <TableColumn fx:id="equipmentColumn" text="器材" prefWidth="188"/>
+          <TableColumn fx:id="timeColumn" text="借用时段" prefWidth="196"/>
+          <TableColumn fx:id="statusColumn" text="预约状态" prefWidth="112"/>
+          <TableColumn fx:id="equipmentStatusColumn" text="器材状态" prefWidth="86"/>
+          <TableColumn fx:id="overdueColumn" text="逾期" prefWidth="58"/>
+        </columns>
+      </TableView>
+      <Label fx:id="feedback" text="加载中…" wrapText="true" styleClass="hint" minHeight="34"/>
+    </VBox>
+
+    <VBox prefWidth="352" minWidth="320" spacing="8" styleClass="card">
+      <Label fx:id="detailTitle" text="未选择预约" styleClass="card-title"/>
+      <Label text="选择一条记录查看详情。" styleClass="card-muted" wrapText="true"/>
+      <Separator/>
+      <GridPane fx:id="detailGrid" styleClass="detail-grid">
+        <columnConstraints>
+          <ColumnConstraints minWidth="64" prefWidth="64"/>
+          <ColumnConstraints prefWidth="250" hgrow="ALWAYS"/>
+        </columnConstraints>
+        <Label text="学生" styleClass="detail-key" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+        <Label fx:id="detailStudent" text="—" styleClass="detail-value" wrapText="true" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+        <Label text="器材" styleClass="detail-key" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+        <Label fx:id="detailEquipment" text="—" styleClass="detail-value" wrapText="true" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+        <Label text="时段" styleClass="detail-key" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+        <Label fx:id="detailTime" text="—" styleClass="detail-value" wrapText="true" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+        <Label text="状态" styleClass="detail-key" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+        <Label fx:id="detailStatus" text="—" styleClass="detail-value" wrapText="true" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+        <Label text="审批" styleClass="detail-key" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+        <Label fx:id="detailReviewed" text="—" styleClass="detail-value" wrapText="true" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+        <Label text="领用" styleClass="detail-key" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
+        <Label fx:id="detailCheckedOut" text="—" styleClass="detail-value" wrapText="true" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
+        <Label text="归还" styleClass="detail-key" GridPane.rowIndex="6" GridPane.columnIndex="0"/>
+        <Label fx:id="detailReturned" text="—" styleClass="detail-value" wrapText="true" GridPane.rowIndex="6" GridPane.columnIndex="1"/>
+      </GridPane>
+      <VBox spacing="3">
+        <Label text="审批备注" styleClass="detail-key"/>
+        <Label fx:id="detailReviewNote" text="—" styleClass="detail-long" wrapText="true"/>
+        <Label text="归还验收" styleClass="detail-key"/>
+        <Label fx:id="detailReturnNote" text="—" styleClass="detail-long" wrapText="true"/>
+      </VBox>
+      <Separator/>
+      <Label fx:id="noteLabel" text="操作备注" styleClass="field-label"/>
+      <TextArea fx:id="note" promptText="审批备注可选；归还验收结果必填。" prefRowCount="2" wrapText="true"/>
+      <Label fx:id="noteHint" text="" styleClass="hint" wrapText="true"/>
+      <HBox styleClass="action-bar">
+        <Button fx:id="approveButton" text="批准" onAction="#approve" disable="true" styleClass="primary"/>
+        <Button fx:id="rejectButton" text="拒绝" onAction="#reject" disable="true"/>
+        <Button fx:id="checkoutButton" text="登记领用" onAction="#checkOut" disable="true"/>
+        <Button fx:id="returnButton" text="登记归还" onAction="#returnEquipment" disable="true"/>
+      </HBox>
+    </VBox>
+  </HBox>
 </VBox>
-</content>
-</ScrollPane>

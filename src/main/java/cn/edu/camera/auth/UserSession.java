@@ -4,6 +4,11 @@ package cn.edu.camera.auth;
 public record UserSession(long id, String username, String displayName, String role) {
     private static volatile UserSession current;
     public boolean isAdmin() { return "ADMIN".equals(role); }
+    public boolean isStudent() { return "STUDENT".equals(role); }
+    /** Business guard for administrator-only screens and service calls. */
+    public void requireAdmin() {
+        if (!isAdmin()) throw new IllegalArgumentException("只有管理员可以执行此操作。");
+    }
     public static UserSession current() {
         if (current == null) throw new IllegalArgumentException("请先登录。");
         return current;

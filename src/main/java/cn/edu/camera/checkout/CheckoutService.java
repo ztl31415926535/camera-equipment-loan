@@ -19,6 +19,13 @@ public class CheckoutService {
         Connection open() throws SQLException;
     }
 
+    @FunctionalInterface
+    private interface Work<T> {
+        T run(Connection connection) throws SQLException;
+    }
+
+    private record Locked(ReservationState reservation, EquipmentState equipment) {}
+
     private final String adminUsername;
     private final ConnectionProvider connections;
     private final CheckoutRepository repository;
@@ -41,129 +48,178 @@ public class CheckoutService {
         }
     }
 
-    /**
-     * Approving consumes the requested time slot, so it locks the equipment row
-     * first, then the reservation row, then checks the latest conflict.
-     */
     public void approve(long reservationId, String note) throws SQLException {
-        review(reservationId, true, note);
+        String reviewNote = reviewNote(note);
+        inTransaction(connection -> {
+            Locked locked = lock(connection, reservationId, ReservationStatus.PENDING,
+                    "只有待审批的申请可以审批。");
+            ReservationState current = locked.reservation();
+            requireAvailable(locked.equipment(), "不能批准。");
+            requireNotEnded(current, "借用时段已结束。");
+            if (repository.hasConflict(connection, current.equipmentId(),
+                    new TimeWindow(current.start(), current.end()), reservationId)) {
+                throw new IllegalArgumentException(
+                        "该时段已被占用。");
+            }
+            repository.approve(connection, reservationId,
+                    repository.adminId(connection, adminUsername), reviewNote);
+            return null;
+        });
     }
 
     public void reject(long reservationId, String note) throws SQLException {
-        review(reservationId, false, note);
+        String reviewNote = reviewNote(note);
+        inTransaction(connection -> {
+            lock(connection, reservationId, ReservationStatus.PENDING,
+                    "只有待审批的申请可以审批。");
+            repository.reject(connection, reservationId,
+                    repository.adminId(connection, adminUsername), reviewNote);
+            return null;
+        });
     }
 
-    private void review(long reservationId, boolean approve, String note) throws SQLException {
-        requirePositive(reservationId, "预约编号无效。");
+    /**
+     * 套装整体审批：套装内全部申请必须同时通过校验，任一冲突则整组回滚，
+     * 不留下部分批准结果。调用前需执行 database/005_reservation_group.sql。
+     */
+    public void approveGroup(long groupId, String note) throws SQLException {
         String reviewNote = reviewNote(note);
-        try (var connection = connections.open()) {
-            connection.setAutoCommit(false);
-            try {
-                // Read the equipment id before locking. The reservation is re-read
-                // after the lock so a concurrent replacement cannot slip through.
-                ReservationState initial = repository.reservation(connection, reservationId);
-                if (initial.status() != ReservationStatus.PENDING) {
-                    throw new IllegalArgumentException("只有待审批申请可以审批，请刷新后查看最新状态。");
-                }
-                EquipmentState equipment = repository.lockEquipment(connection, initial.equipmentId());
-                ReservationState current = repository.lockReservation(connection, reservationId);
-                if (current.equipmentId() != initial.equipmentId()) {
-                    throw new IllegalArgumentException("预约的器材已被其他人调整，请刷新后重试。");
-                }
-                if (current.status() != ReservationStatus.PENDING) {
-                    throw new IllegalArgumentException("申请已被其他人审批，请刷新后重试。");
-                }
-
-                long adminId = repository.adminId(connection, adminUsername);
-                if (approve) {
-                    if (equipment.status() != EquipmentStatus.AVAILABLE) {
-                        throw new IllegalArgumentException("器材当前为" + equipmentStatusText(equipment.status())
-                                + "，不能批准；请先处理故障或拒绝该申请。");
-                    }
-                    if (!current.end().isAfter(LocalDateTime.now())) {
-                        throw new IllegalArgumentException("借用时段已经结束，不能再批准该申请。");
-                    }
-                    TimeWindow requested = new TimeWindow(current.start(), current.end());
-                    if (repository.hasConflict(connection, current.equipmentId(), requested,
-                            reservationId)) {
-                        throw new IllegalArgumentException(
-                                "该器材在借用时段已有已批准或已领用的预约，不能重复批准。");
-                    }
-                    repository.approve(connection, reservationId, adminId, reviewNote);
-                } else {
-                    repository.reject(connection, reservationId, adminId, reviewNote);
-                }
-                connection.commit();
-            } catch (SQLException | RuntimeException ex) {
-                rollback(connection, ex);
-                throw ex;
+        requirePositive(groupId, "套装编号无效。");
+        inTransaction(connection -> {
+            List<ReservationState> initial = repository.groupReservations(connection, groupId);
+            if (initial.isEmpty()) {
+                throw new IllegalArgumentException("套装预约不存在。");
             }
-        }
+            // 固定锁顺序：先按器材编号升序锁 equipment，再按预约编号升序锁 reservation。
+            initial.stream().map(ReservationState::equipmentId).distinct().sorted()
+                    .forEach(id -> {
+                        try {
+                            repository.lockEquipment(connection, id);
+                        } catch (SQLException ex) {
+                            throw new IllegalStateException(ex);
+                        }
+                    });
+            List<ReservationState> locked = repository.lockGroupReservations(connection, groupId);
+            if (locked.size() != initial.size()
+                    || !locked.stream().map(ReservationState::id).toList()
+                            .equals(initial.stream().map(ReservationState::id).toList())) {
+                throw new IllegalArgumentException("套装内容已变化。");
+            }
+            long adminId = repository.adminId(connection, adminUsername);
+            for (ReservationState row : locked) {
+                if (row.status() != ReservationStatus.PENDING) {
+                    throw new IllegalArgumentException(
+                            "预约 #" + row.id() + " 已被处理。");
+                }
+                EquipmentState equipment = repository.lockEquipment(connection, row.equipmentId());
+                requireAvailable(equipment, "有器材不可用，不能批准。");
+                requireNotEnded(row, "借用时段已结束。");
+                if (repository.hasConflict(connection, row.equipmentId(),
+                        new TimeWindow(row.start(), row.end()), row.id())) {
+                    throw new IllegalArgumentException(
+                            "器材 " + equipment.assetCode() + " 在该时段已有预约。");
+                }
+            }
+            for (ReservationState row : locked) {
+                repository.approve(connection, row.id(), adminId, reviewNote);
+            }
+            return null;
+        });
+    }
+
+    /** 套装整体拒绝：只处理全部仍为待审批的套装。 */
+    public void rejectGroup(long groupId, String note) throws SQLException {
+        String reviewNote = reviewNote(note);
+        requirePositive(groupId, "套装编号无效。");
+        inTransaction(connection -> {
+            List<ReservationState> initial = repository.groupReservations(connection, groupId);
+            if (initial.isEmpty()) {
+                throw new IllegalArgumentException("套装预约不存在。");
+            }
+            initial.stream().map(ReservationState::equipmentId).distinct().sorted()
+                    .forEach(id -> {
+                        try {
+                            repository.lockEquipment(connection, id);
+                        } catch (SQLException ex) {
+                            throw new IllegalStateException(ex);
+                        }
+                    });
+            List<ReservationState> locked = repository.lockGroupReservations(connection, groupId);
+            long adminId = repository.adminId(connection, adminUsername);
+            for (ReservationState row : locked) {
+                if (row.status() != ReservationStatus.PENDING) {
+                    throw new IllegalArgumentException(
+                            "预约 #" + row.id() + " 已被处理。");
+                }
+            }
+            for (ReservationState row : locked) {
+                repository.reject(connection, row.id(), adminId, reviewNote);
+            }
+            return null;
+        });
     }
 
     /** APPROVED -> CHECKED_OUT, recording the actual pickup time. */
     public void checkOut(long reservationId) throws SQLException {
-        requirePositive(reservationId, "预约编号无效。");
-        try (var connection = connections.open()) {
-            connection.setAutoCommit(false);
-            try {
-                ReservationState initial = repository.reservation(connection, reservationId);
-                if (initial.status() != ReservationStatus.APPROVED) {
-                    throw new IllegalArgumentException("只有已批准且尚未领用的申请可以登记领用。");
-                }
-                EquipmentState equipment = repository.lockEquipment(connection, initial.equipmentId());
-                ReservationState current = repository.lockReservation(connection, reservationId);
-                if (current.equipmentId() != initial.equipmentId()
-                        || current.status() != ReservationStatus.APPROVED) {
-                    throw new IllegalArgumentException("申请状态已变化，不能领用，请刷新后重试。");
-                }
-                if (equipment.status() != EquipmentStatus.AVAILABLE) {
-                    throw new IllegalArgumentException("器材当前为" + equipmentStatusText(equipment.status())
-                            + "，不能领用；请先处理故障或换机。");
-                }
-                if (!current.end().isAfter(LocalDateTime.now())) {
-                    throw new IllegalArgumentException("借用时段已经结束，不能登记领用。");
-                }
-                TimeWindow requested = new TimeWindow(current.start(), current.end());
-                if (repository.hasConflict(connection, current.equipmentId(), requested,
-                        reservationId)) {
-                    throw new IllegalArgumentException(
-                            "该器材仍有逾期未还或时段重叠的借用记录，不能领用；请先处理归还或换机。");
-                }
-                repository.adminId(connection, adminUsername);
-                try(var q=connection.prepareStatement("SELECT id FROM reservation WHERE equipment_id=? AND status='CHECKED_OUT' AND id<>? LIMIT 1 FOR UPDATE")) {
-                    q.setLong(1,current.equipmentId());q.setLong(2,reservationId);
-                    try(var r=q.executeQuery()) { if(r.next()) throw new IllegalArgumentException("该器材仍在他人手中，请先登记归还。"); }
-                }
-                repository.checkOut(connection, reservationId);
-                connection.commit();
-            } catch (SQLException | RuntimeException ex) {
-                rollback(connection, ex);
-                throw ex;
+        inTransaction(connection -> {
+            Locked locked = lock(connection, reservationId, ReservationStatus.APPROVED,
+                    "只有已批准的申请可以领用。");
+            ReservationState current = locked.reservation();
+            requireAvailable(locked.equipment(), "器材不可用，不能领用。");
+            requireNotEnded(current, "借用时段已结束。");
+            if (repository.hasConflict(connection, current.equipmentId(),
+                    new TimeWindow(current.start(), current.end()), reservationId)) {
+                throw new IllegalArgumentException(
+                        "该器材还有未归还或时段冲突的记录。");
             }
-        }
+            if (repository.hasOtherCheckedOut(connection, current.equipmentId(), reservationId)) {
+                throw new IllegalArgumentException("该器材尚未归还。");
+            }
+            repository.adminId(connection, adminUsername);
+            repository.checkOut(connection, reservationId);
+            return null;
+        });
     }
 
     /** CHECKED_OUT -> RETURNED, recording the return time and acceptance result. */
     public void returnEquipment(long reservationId, String acceptanceNote) throws SQLException {
-        requirePositive(reservationId, "预约编号无效。");
         String note = returnNote(acceptanceNote);
+        inTransaction(connection -> {
+            lock(connection, reservationId, ReservationStatus.CHECKED_OUT,
+                    "只有已领用的申请可以归还。");
+            repository.adminId(connection, adminUsername);
+            repository.returnEquipment(connection, reservationId, note);
+            return null;
+        });
+    }
+
+    /**
+     * Locks equipment first, then the reservation, then re-validates the state so
+     * concurrent approvals and replacements cannot slip through. Fixed lock order
+     * (equipment before reservation) keeps every write deadlock free.
+     */
+    private Locked lock(Connection connection, long reservationId, ReservationStatus expected,
+                        String message) throws SQLException {
+        requirePositive(reservationId, "预约编号无效。");
+        ReservationState initial = repository.reservation(connection, reservationId);
+        if (initial.status() != expected) {
+            throw new IllegalArgumentException(message);
+        }
+        EquipmentState equipment = repository.lockEquipment(connection, initial.equipmentId());
+        ReservationState current = repository.lockReservation(connection, reservationId);
+        if (current.equipmentId() != initial.equipmentId() || current.status() != expected) {
+            throw new IllegalArgumentException("状态已变化，请刷新。");
+        }
+        return new Locked(current, equipment);
+    }
+
+    private <T> T inTransaction(Work<T> work) throws SQLException {
         try (var connection = connections.open()) {
             connection.setAutoCommit(false);
             try {
-                ReservationState initial = repository.reservation(connection, reservationId);
-                if (initial.status() != ReservationStatus.CHECKED_OUT) {
-                    throw new IllegalArgumentException("只有已领用的申请可以归还验收。");
-                }
-                repository.lockEquipment(connection, initial.equipmentId());
-                ReservationState current = repository.lockReservation(connection, reservationId);
-                if (current.equipmentId() != initial.equipmentId()
-                        || current.status() != ReservationStatus.CHECKED_OUT) {
-                    throw new IllegalArgumentException("申请状态已变化，不能归还，请刷新后重试。");
-                }
-                repository.adminId(connection, adminUsername);
-                repository.returnEquipment(connection, reservationId, note);
+                T result = work.run(connection);
                 connection.commit();
+                return result;
             } catch (SQLException | RuntimeException ex) {
                 rollback(connection, ex);
                 throw ex;
@@ -189,7 +245,7 @@ public class CheckoutService {
     /** Return acceptance is required and limited to the return_note column. */
     static String returnNote(String value) {
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("请填写归还验收结果，例如电池、存储卡和配件是否齐全。");
+            throw new IllegalArgumentException("请填写归还验收结果。");
         }
         String text = value.strip();
         if (text.codePointCount(0, text.length()) > 1000) {
@@ -198,12 +254,17 @@ public class CheckoutService {
         return text;
     }
 
-    private static String equipmentStatusText(EquipmentStatus status) {
-        return switch (status) {
-            case AVAILABLE -> "正常";
-            case MAINTENANCE -> "维修中";
-            case RETIRED -> "已退役";
-        };
+    private static void requireAvailable(EquipmentState equipment, String suffix) {
+        if (equipment.status() != EquipmentStatus.AVAILABLE) {
+            throw new IllegalArgumentException(
+                    "器材当前为" + equipment.status().label() + "，" + suffix);
+        }
+    }
+
+    private static void requireNotEnded(ReservationState reservation, String message) {
+        if (!reservation.end().isAfter(LocalDateTime.now())) {
+            throw new IllegalArgumentException(message);
+        }
     }
 
     private static void requirePositive(long value, String message) {
