@@ -13,7 +13,7 @@ public class BookingRepository {
             query.setString(1, username);
             try (var rows = query.executeQuery()) {
                 if (!rows.next()) {
-                    throw new IllegalArgumentException("学生身份不存在，请先导入演示数据或检查当前账号。");
+                    throw new IllegalArgumentException("当前账号不是有效的学生账号，请重新登录。");
                 }
                 return rows.getLong(1);
             }
@@ -23,11 +23,11 @@ public class BookingRepository {
     public List<EquipmentOption> availableEquipment(Connection connection) throws SQLException {
         var result = new ArrayList<EquipmentOption>();
         try (var query = connection.prepareStatement(
-                "SELECT id, asset_code, name, model_code FROM equipment WHERE status='AVAILABLE' ORDER BY asset_code");
+                "SELECT id, asset_code, name, model_code, category, notes FROM equipment WHERE status='AVAILABLE' ORDER BY asset_code");
              var rows = query.executeQuery()) {
             while (rows.next()) {
                 result.add(new EquipmentOption(rows.getLong(1), rows.getString(2),
-                        rows.getString(3), rows.getString(4)));
+                        rows.getString(3), rows.getString(4), rows.getString(5), rows.getString(6)));
             }
         }
         return result;

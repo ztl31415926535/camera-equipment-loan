@@ -35,6 +35,19 @@ public class BookingService {
         }
     }
 
+    public List<EquipmentOption> loadCatalog() throws SQLException {
+        try (var connection = connections.open()) {
+            repository.studentId(connection, username);
+            return repository.availableEquipment(connection);
+        }
+    }
+
+    public List<BookingRecord> loadMyBookings() throws SQLException {
+        try (var connection = connections.open()) {
+            return repository.myBookings(connection, repository.studentId(connection, username));
+        }
+    }
+
     public boolean hasConflict(long equipmentId, TimeWindow requested) throws SQLException {
         try (var connection = connections.open()) {
             repository.studentId(connection, username);

@@ -1,69 +1,62 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<?import javafx.geometry.Insets?>
 <ScrollPane xmlns:fx="http://javafx.com/fxml/1" fx:controller="cn.edu.camera.booking.BookingController"
-            fitToWidth="true" hbarPolicy="NEVER" styleClass="page-scroll">
-<content>
-<VBox spacing="14" styleClass="page">
-  <padding><Insets top="22" right="26" bottom="26" left="26"/></padding>
-  <VBox styleClass="page-header">
-    <Label text="学生预约" styleClass="page-title"/>
-    <Label text="提交借用申请，并在审批后查看进度。器材故障时可在预约中确认替代器材。" wrapText="true" styleClass="page-subtitle"/>
-  </VBox>
-
-  <VBox spacing="12" styleClass="section-card">
-    <Label text="新建预约" styleClass="section-title"/>
-    <VBox fx:id="form" spacing="10">
-      <HBox spacing="12" alignment="CENTER_LEFT">
-        <Label text="选择器材" styleClass="field-label"/>
-        <ComboBox fx:id="equipment" promptText="请选择器材" maxWidth="1.7976931348623157E308" HBox.hgrow="ALWAYS"/>
-      </HBox>
-      <HBox spacing="10" alignment="CENTER_LEFT">
-        <Label text="借出时间" styleClass="field-label"/>
-        <DatePicker fx:id="startDate" prefWidth="160"/>
-        <TextField fx:id="startTime" text="14:00" prefWidth="78"/>
-        <Label text="归还时间" styleClass="field-label"/>
-        <DatePicker fx:id="endDate" prefWidth="160"/>
-        <TextField fx:id="endTime" text="16:00" prefWidth="78"/>
-      </HBox>
-      <VBox spacing="7">
-        <Label text="借用用途" styleClass="field-label"/>
-        <TextArea fx:id="purpose" promptText="例如：学院活动拍摄（最多 500 字）" prefRowCount="2" wrapText="true"/>
-      </VBox>
-      <HBox spacing="10" alignment="CENTER_RIGHT">
-        <Region HBox.hgrow="ALWAYS"/>
-        <Button text="检查时段" onAction="#checkTime" styleClass="ghost"/>
-        <Button text="提交申请" onAction="#submit" defaultButton="true" styleClass="primary"/>
-      </HBox>
+            fitToWidth="true" hbarPolicy="NEVER" styleClass="student-page" stylesheets="@../styles/student.css">
+  <content><VBox spacing="16" styleClass="student-content">
+    <VBox spacing="6">
+      <Label text="为下一次拍摄，找到合适的器材" styleClass="student-title"/>
+      <Label text="选择类别与型号，再选具体器材，填写借还时间即可申请。" styleClass="student-muted"/>
     </VBox>
-    <Label fx:id="result" text="准备连接数据库…" wrapText="true" minHeight="42" maxWidth="Infinity" styleClass="status-strip"/>
-  </VBox>
-
-  <VBox spacing="10" styleClass="data-card" VBox.vgrow="ALWAYS">
-    <HBox alignment="CENTER_LEFT" spacing="10">
-      <Label text="我的预约记录" styleClass="section-title"/>
-      <Region HBox.hgrow="ALWAYS"/>
-      <Label text="记录范围" styleClass="field-label"/>
-      <ComboBox fx:id="bookingFilter" prefWidth="130"/>
-      <Button fx:id="refreshButton" text="刷新" onAction="#refresh" styleClass="ghost"/>
-    </HBox>
-    <TableView fx:id="bookings" VBox.vgrow="ALWAYS" minHeight="240" prefHeight="240">
-      <columns>
-        <TableColumn fx:id="idColumn" text="编号" prefWidth="50"/>
-        <TableColumn fx:id="equipmentColumn" text="器材" prefWidth="180"/>
-        <TableColumn fx:id="startColumn" text="借出" prefWidth="145"/>
-        <TableColumn fx:id="endColumn" text="归还" prefWidth="145"/>
-        <TableColumn fx:id="purposeColumn" text="用途" prefWidth="270"/>
-        <TableColumn fx:id="statusColumn" text="状态" prefWidth="90"/>
-      </columns>
-    </TableView>
-    <Label fx:id="detail" wrapText="true" maxWidth="Infinity" styleClass="detail-strip"/>
-    <HBox styleClass="context-actions">
-      <Button fx:id="cancelButton" text="取消选中申请" onAction="#cancel" disable="true" styleClass="danger"/>
-      <Button fx:id="replacementButton" text="为选中的待换机预约选择替代器材" onAction="#replaceEquipment" disable="true" styleClass="warning"/>
-    </HBox>
-  </VBox>
-</VBox>
-</content>
+    <Label fx:id="result" text="准备读取器材…" wrapText="true" maxWidth="1.7976931348623157E308" styleClass="student-notice"/>
+    <VBox fx:id="controls" spacing="16">
+      <HBox spacing="18" alignment="TOP_LEFT">
+        <VBox spacing="14" HBox.hgrow="ALWAYS" minWidth="540" styleClass="student-card">
+          <HBox alignment="CENTER_LEFT" spacing="10">
+            <Label text="器材查询" styleClass="student-section"/><Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="refreshButton" text="刷新器材" onAction="#refresh"/>
+          </HBox>
+          <FlowPane hgap="8" vgap="8">
+            <ComboBox fx:id="category" promptText="全部类别" prefWidth="145"/>
+            <ComboBox fx:id="model" promptText="全部型号 / 版本" prefWidth="200"/>
+            <Button text="重置" onAction="#resetFilters"/>
+          </FlowPane>
+          <TextField fx:id="keyword" promptText="搜索名称、型号或资产编号"/>
+          <TableView fx:id="equipmentTable" prefHeight="300" minHeight="220">
+            <columns>
+              <TableColumn fx:id="assetColumn" text="资产编号" prefWidth="110"/>
+              <TableColumn fx:id="nameColumn" text="器材名称" prefWidth="185"/>
+              <TableColumn fx:id="categoryColumn" text="类别" prefWidth="75"/>
+              <TableColumn fx:id="modelColumn" text="型号 / 版本" prefWidth="155"/>
+            </columns>
+          </TableView>
+          <HBox alignment="CENTER_LEFT" spacing="8">
+            <Label fx:id="catalogCount" text="正在读取器材…" styleClass="student-muted" HBox.hgrow="ALWAYS"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="detailButton" text="查看详情" onAction="#showDetails"/>
+          </HBox>
+        </VBox>
+        <VBox spacing="12" prefWidth="350" minWidth="330" maxWidth="350" styleClass="student-card">
+          <Label text="填写预约" styleClass="student-section"/>
+          <Label fx:id="selectedName" text="先从左侧选择一件器材" wrapText="true" styleClass="student-selected"/>
+          <Label fx:id="selectedCode" text="每条申请对应一件具体器材" wrapText="true" styleClass="student-muted"/>
+          <Separator/>
+          <Label text="借出时间"/>
+          <HBox spacing="8"><DatePicker fx:id="startDate" prefWidth="190"/><TextField fx:id="startTime" text="14:00" prefWidth="78"/></HBox>
+          <Label text="归还时间"/>
+          <HBox spacing="8"><DatePicker fx:id="endDate" prefWidth="190"/><TextField fx:id="endTime" text="16:00" prefWidth="78"/></HBox>
+          <HBox><Label text="借用用途"/><Region HBox.hgrow="ALWAYS"/><Label fx:id="purposeCount" text="0 / 500 字" styleClass="student-muted"/></HBox>
+          <TextArea fx:id="purpose" promptText="例如：学院活动拍摄、课程短片制作" prefRowCount="3" wrapText="true"/>
+          <HBox spacing="10">
+            <Button fx:id="checkButton" text="检查时段" onAction="#checkTime"/>
+            <Button fx:id="submitButton" text="提交申请" onAction="#submit" styleClass="student-primary"/>
+          </HBox>
+          <Label text="检查不会预留器材，提交后请等待管理员审批。" wrapText="true" styleClass="student-muted"/>
+        </VBox>
+      </HBox>
+      <VBox fx:id="calendarSlot" visible="false" managed="false"/>
+      <VBox fx:id="rankingSlot" visible="false" managed="false"/>
+      <VBox fx:id="kitSlot" visible="false" managed="false"/>
+    </VBox>
+  </VBox></content>
 </ScrollPane>
