@@ -78,9 +78,10 @@ public class LoginController {
 
     @FXML private void register() {
         if (busy) return;
+        String account = username.getText(), display = displayName.getText();
         char[] secret = password.getText().toCharArray();
         char[] again = confirm.getText().toCharArray();
-        run("正在注册…", () -> auth.register(username.getText(), displayName.getText(), secret, again),
+        run("正在注册…", () -> auth.register(account, display, secret, again),
                 user -> {
                     message.setText("注册成功。");
                     enter(user);

@@ -13,6 +13,7 @@
       <Button fx:id="bookingButton" text="器材查询与预约" onAction="#showBooking"/>
       <Button fx:id="myBookingsButton" text="我的预约" onAction="#showMyBookings"/>
       <Button fx:id="checkoutNavButton" text="审批与借还" onAction="#showCheckout"/>
+      <Button fx:id="statisticsButton" text="数据统计" onAction="#showStatistics"/>
       <Button fx:id="replacementNavButton" text="故障与换机" onAction="#showReplacement"/>
     </HBox>
   </VBox></top>

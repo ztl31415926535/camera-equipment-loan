@@ -21,7 +21,7 @@ public class CalendarService {
         String sql = """
                 SELECT start_at, end_at, status FROM reservation
                 WHERE equipment_id=? AND status IN ('APPROVED','CHECKED_OUT')
-                  AND start_at < ? AND end_at > ?
+                  AND ((start_at < ? AND end_at > ?) OR (status='CHECKED_OUT' AND end_at <= CURRENT_TIMESTAMP))
                 ORDER BY start_at""";
         List<BusySlot> slots = new ArrayList<>();
         try (Connection connection = Database.openConnection();
@@ -31,8 +31,9 @@ public class CalendarService {
             statement.setTimestamp(3, Timestamp.valueOf(start));
             try (ResultSet result = statement.executeQuery()) {
                 while (result.next()) {
-                    slots.add(new BusySlot(result.getTimestamp("start_at").toLocalDateTime(),
-                            result.getTimestamp("end_at").toLocalDateTime(),
+                    boolean overdue = "CHECKED_OUT".equals(result.getString("status")) && !result.getTimestamp("end_at").toLocalDateTime().isAfter(LocalDateTime.now());
+                    slots.add(new BusySlot(overdue ? start : result.getTimestamp("start_at").toLocalDateTime(),
+                            overdue ? end : result.getTimestamp("end_at").toLocalDateTime(),
                             ReservationStatus.valueOf(result.getString("status"))));
                 }
             }

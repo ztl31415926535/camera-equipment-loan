@@ -7,7 +7,7 @@ import java.sql.SQLIntegrityConstraintViolationException;
 import java.util.Arrays;
 import java.util.regex.Pattern;
 
-/** Login and student self registration. This classroom demo stores plain-text passwords. */
+/** Login and student self registration. Passwords use salted PBKDF2 hashes. */
 public class AuthService {
     /** Fixed administrator account: the administrator entry only asks for a password. */
     public static final String ADMIN_USERNAME = "admin_demo";
@@ -26,7 +26,7 @@ public class AuthService {
                     "SELECT id,username,display_name,role,password_hash FROM app_user WHERE username=?")) {
                 q.setString(1, username.strip());
                 try (var r = q.executeQuery()) {
-                    if (!r.next() || !new String(password).equals(r.getString(5)))
+                    if (!r.next() || !PasswordHasher.verify(password, r.getString(5)))
                         throw new IllegalArgumentException("账号或密码不正确。");
                     return new UserSession(r.getLong(1),r.getString(2),r.getString(3),r.getString(4));
                 }
@@ -54,7 +54,7 @@ public class AuthService {
         validateUsername(name);
         validateDisplayName(display);
         validatePassword(password, confirm);
-        String stored = new String(password);
+        String stored = PasswordHasher.hash(password);
         try (var c = connections.open(); var q = c.prepareStatement(
                 "INSERT INTO app_user(username,display_name,role,password_hash) VALUES(?,?,'STUDENT',?)",
                 java.sql.Statement.RETURN_GENERATED_KEYS)) {

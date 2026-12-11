@@ -1,4 +1,4 @@
--- Run after 001 and 002. Repeatable; resets the two demo passwords.
+-- Run after 001 and 002. Repeatable; preserves existing passwords and data.
 USE camera_loan;
 CREATE TABLE IF NOT EXISTS fault_report (
  id BIGINT PRIMARY KEY AUTO_INCREMENT,
@@ -9,6 +9,6 @@ CREATE TABLE IF NOT EXISTS fault_report (
  FOREIGN KEY (equipment_id) REFERENCES equipment(id),
  FOREIGN KEY (operator_id) REFERENCES app_user(id)
 ) ENGINE=InnoDB;
--- Classroom-only demo accounts；作业演示直接保存明文密码。
-UPDATE app_user SET password_hash='Student@123' WHERE username='student_demo';
-UPDATE app_user SET password_hash='Admin@123' WHERE username='admin_demo';
+-- Classroom-only demo accounts. Application login passwords, not MySQL passwords.
+UPDATE app_user SET password_hash='pbkdf2-sha256:600000:X1Ua/DlhkMhHA8wqAAOrow==:NftqOx+zqrKo00GflgpLMiXN7McVrDrsoHnnG8JjlP8=' WHERE username='student_demo' AND password_hash IS NULL;
+UPDATE app_user SET password_hash='pbkdf2-sha256:600000:CImbu2imu8wC6py4yBz0Yg==:GsJpCVICHVWnnJsNkxOvJ2OIHXBgmd+awr9dSc6yQqA=' WHERE username='admin_demo' AND password_hash IS NULL;

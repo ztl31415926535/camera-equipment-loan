@@ -88,7 +88,7 @@ public final class StatisticsService {
 
     private List<EquipmentRank> topEquipment(Connection connection, LocalDateTime since)
             throws SQLException {
-        String sql = TOP_EQUIPMENT + (since == null ? "" : " AND r.checked_out_at >= ?") + GROUP_ORDER;
+        String sql = TOP_EQUIPMENT + (since == null ? "" : " AND r.checked_out_at >= ?") + " " + GROUP_ORDER;
         List<EquipmentRank> rows = new ArrayList<>();
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             int index = 1;

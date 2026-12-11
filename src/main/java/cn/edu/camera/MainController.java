@@ -11,18 +11,19 @@ import javafx.stage.Stage;
 public class MainController {
     @FXML private StackPane content;
     @FXML private Label identity;
-    @FXML private Button equipmentButton,bookingButton,myBookingsButton,checkoutNavButton,replacementNavButton;
+    @FXML private Button equipmentButton,bookingButton,myBookingsButton,checkoutNavButton,replacementNavButton,statisticsButton;
     private AutoCloseable currentPage;
     @FXML private void initialize() {
         var user=UserSession.current();
         identity.setText(user.displayName()+" · "+(user.isAdmin()?"管理员":"学生"));
-        for(Button b:new Button[]{equipmentButton,checkoutNavButton,replacementNavButton}) {
+        for(Button b:new Button[]{equipmentButton,checkoutNavButton,replacementNavButton,statisticsButton}) {
             b.setVisible(user.isAdmin()); b.setManaged(user.isAdmin());
         }
         bookingButton.setVisible(!user.isAdmin()); bookingButton.setManaged(!user.isAdmin());
         myBookingsButton.setVisible(!user.isAdmin()); myBookingsButton.setManaged(!user.isAdmin());
         showPage(user.isAdmin()?"equipment":"booking");
     }
+    @FXML private void showStatistics(){showPage("statistics");}
     @FXML private void showEquipment(){showPage("equipment");}
     @FXML private void showBooking(){showPage("booking");}
     @FXML private void showMyBookings(){showPage("my-bookings");}
@@ -41,10 +42,12 @@ public class MainController {
             Parent view=loader.load();
             closeCurrentPage();
             currentPage = loader.getController() instanceof AutoCloseable lifecycle ? lifecycle : null;
+            cn.edu.camera.ui.UiMotion.installButtonFeedback(view);
             content.getChildren().setAll(view);
-            for(Button b:new Button[]{equipmentButton,bookingButton,myBookingsButton,checkoutNavButton,replacementNavButton})
+            for(Button b:new Button[]{equipmentButton,bookingButton,myBookingsButton,checkoutNavButton,replacementNavButton,statisticsButton})
                 b.getStyleClass().remove("active-nav");
             switch(page) {
+                case "statistics" -> statisticsButton.getStyleClass().add("active-nav");
                 case "equipment" -> equipmentButton.getStyleClass().add("active-nav");
                 case "booking" -> bookingButton.getStyleClass().add("active-nav");
                 case "my-bookings" -> myBookingsButton.getStyleClass().add("active-nav");
