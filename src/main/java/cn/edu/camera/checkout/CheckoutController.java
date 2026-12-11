@@ -1,6 +1,7 @@
 package cn.edu.camera.checkout;
 
 import cn.edu.camera.model.ReservationStatus;
+import cn.edu.camera.ui.UiMotion;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -9,12 +10,15 @@ import java.util.function.Consumer;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.concurrent.Task;
 import javafx.fxml.FXML;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.VBox;
 
 /** JavaFX controller for approving, checking out and accepting returned equipment. */
 public class CheckoutController {
@@ -65,7 +69,19 @@ public class CheckoutController {
     @FXML private TableColumn<CheckoutReservation, String> endColumn;
     @FXML private TableColumn<CheckoutReservation, String> purposeColumn;
     @FXML private TableColumn<CheckoutReservation, String> statusColumn;
-    @FXML private Label detail;
+    @FXML private Label detailId;
+    @FXML private Label detailStatus;
+    @FXML private Label detailHint;
+    @FXML private GridPane lifecycleGrid;
+    @FXML private Label reviewTime;
+    @FXML private Label checkedOutTime;
+    @FXML private Label returnedTime;
+    @FXML private VBox detailNotes;
+    @FXML private Label reviewNoteDetail;
+    @FXML private Label returnNoteDetail;
+    @FXML private VBox actionCard;
+    @FXML private Label actionTitle;
+    @FXML private Label noteLabel;
     @FXML private TextArea note;
     @FXML private Button approveButton;
     @FXML private Button rejectButton;
@@ -189,6 +205,7 @@ public class CheckoutController {
             allReservations = list;
             applyFilter(selectedId);
             result.setText(message + "当前共 " + list.size() + " 条记录。");
+            UiMotion.playSuccessFocus(result);
         }, "刷新借还记录失败。");
     }
 
@@ -208,23 +225,46 @@ public class CheckoutController {
     private void updateSelection() {
         CheckoutReservation selected = selectedReservation();
         if (selected == null) {
-            detail.setText("选择一条记录查看审批、领用和归还信息。");
+            detailId.setText("未选择记录");
+            show(detailStatus, false);
+            detailHint.setText("选择一条记录，查看它的审批、领用和归还进度。");
+            show(lifecycleGrid, false);
+            show(detailNotes, false);
         } else {
-            detail.setText("编号 #" + selected.id() + " · " + selected.studentName()
-                    + " · " + selected.equipmentLabel()
-                    + "（器材" + selected.equipmentStatusText() + "）\n"
-                    + "借用 " + selected.start().format(DISPLAY_TIME) + " 至 "
-                    + selected.end().format(DISPLAY_TIME)
-                    + " · 审批 " + timeOrDash(selected.reviewedAt())
-                    + " · 领用 " + timeOrDash(selected.checkedOutAt())
-                    + " · 归还 " + timeOrDash(selected.returnedAt())
-                    + noteText("审批备注", selected.reviewNote())
-                    + noteText("归还验收", selected.returnNote()));
+            detailId.setText("申请 #" + selected.id());
+            detailStatus.setText(selected.statusText());
+            show(detailStatus, true);
+            detailHint.setText("该记录的处理进度如下；器材当前状态为“"
+                    + selected.equipmentStatusText() + "”。");
+            reviewTime.setText(timeOrDash(selected.reviewedAt()));
+            checkedOutTime.setText(timeOrDash(selected.checkedOutAt()));
+            returnedTime.setText(timeOrDash(selected.returnedAt()));
+            show(lifecycleGrid, true);
+
+            boolean hasReviewNote = hasText(selected.reviewNote());
+            boolean hasReturnNote = hasText(selected.returnNote());
+            reviewNoteDetail.setText(hasReviewNote ? "审批备注　" + selected.reviewNote() : "");
+            returnNoteDetail.setText(hasReturnNote ? "归还验收　" + selected.returnNote() : "");
+            show(reviewNoteDetail, hasReviewNote);
+            show(returnNoteDetail, hasReturnNote);
+            show(detailNotes, hasReviewNote || hasReturnNote);
         }
 
         boolean pending = selected != null && selected.status() == ReservationStatus.PENDING;
         boolean approved = selected != null && selected.status() == ReservationStatus.APPROVED;
         boolean checkedOut = selected != null && selected.status() == ReservationStatus.CHECKED_OUT;
+        boolean actionable = pending || approved || checkedOut;
+
+        show(actionCard, actionable);
+        show(approveButton, pending);
+        show(rejectButton, pending);
+        show(checkoutButton, approved);
+        show(returnButton, checkedOut);
+        show(noteLabel, pending || checkedOut);
+        show(note, pending || checkedOut);
+        actionTitle.setText(pending ? "审批申请" : approved ? "登记领用" : "归还验收");
+        noteLabel.setText(checkedOut ? "归还验收说明" : "审批备注");
+
         approveButton.setDisable(busy || !pending);
         rejectButton.setDisable(busy || !pending);
         checkoutButton.setDisable(busy || !approved);
@@ -279,11 +319,16 @@ public class CheckoutController {
     }
 
     private static String timeOrDash(LocalDateTime value) {
-        return value == null ? "—" : value.format(DISPLAY_TIME);
+        return value == null ? "未处理" : value.format(DISPLAY_TIME);
     }
 
-    private static String noteText(String label, String value) {
-        return value == null || value.isBlank() ? "" : " · " + label + "：" + value;
+    private static boolean hasText(String value) {
+        return value != null && !value.isBlank();
+    }
+
+    private static void show(Node node, boolean value) {
+        node.setVisible(value);
+        node.setManaged(value);
     }
 
     private static String friendlyMessage(Throwable throwable) {

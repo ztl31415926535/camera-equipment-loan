@@ -76,15 +76,9 @@ public class EquipmentController {
                 super.updateItem(item, empty);
                 if (empty || item == null) {
                     setText(null);
-                    setStyle("");
                     return;
                 }
                 setText(EquipmentService.statusLabel(item));
-                setStyle(switch (item) {
-                    case AVAILABLE -> "-fx-text-fill: #1a7f37; -fx-font-weight: bold;";
-                    case MAINTENANCE -> "-fx-text-fill: #b45309; -fx-font-weight: bold;";
-                    case RETIRED -> "-fx-text-fill: #6b7280;";
-                });
             }
         });
 

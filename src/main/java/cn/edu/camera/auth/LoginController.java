@@ -1,16 +1,20 @@
 package cn.edu.camera.auth;
 
 import cn.edu.camera.CameraLoanApp;
+import cn.edu.camera.ui.UiMotion;
 import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
+import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
 public class LoginController {
+    @FXML private VBox loginCard;
     @FXML private TextField username;
     @FXML private PasswordField password;
     @FXML private Button loginButton;
     @FXML private Label message;
+    @FXML private void initialize() { UiMotion.playLoginIntro(loginCard); }
     @FXML private void login() {
         String name=username.getText(); char[] secret=password.getText().toCharArray();
         loginButton.setDisable(true); username.setDisable(true); password.setDisable(true);

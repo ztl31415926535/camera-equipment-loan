@@ -2,10 +2,12 @@ package cn.edu.camera.booking;
 
 import cn.edu.camera.common.TimeWindow;
 import cn.edu.camera.model.ReservationStatus;
+import cn.edu.camera.ui.UiMotion;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -13,6 +15,7 @@ import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.layout.VBox;
+import javafx.stage.Window;
 
 public class BookingController {
     @FXML private VBox form;
@@ -30,6 +33,7 @@ public class BookingController {
     @FXML private TableColumn<BookingRecord, String> endColumn;
     @FXML private TableColumn<BookingRecord, String> purposeColumn;
     @FXML private TableColumn<BookingRecord, String> statusColumn;
+    @FXML private ComboBox<String> bookingFilter;
     @FXML private Button refreshButton;
     @FXML private Button cancelButton;
     @FXML private Button replacementButton;
@@ -39,6 +43,7 @@ public class BookingController {
     // Capture the authenticated identity for this page and its background tasks.
     private final BookingService service = new BookingService(cn.edu.camera.auth.UserSession.current().username());
     private final DateTimeFormatter displayTime = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+    private List<BookingRecord> allBookings = List.of();
     private boolean busy;
 
     @FXML private void initialize() {
@@ -50,6 +55,9 @@ public class BookingController {
         endColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().end().format(displayTime)));
         purposeColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().purpose()));
         statusColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().statusText()));
+        bookingFilter.getItems().setAll("全部记录", "进行中", "已结束");
+        bookingFilter.getSelectionModel().selectFirst();
+        bookingFilter.valueProperty().addListener((observable, previous, current) -> applyBookingFilter());
         bookings.setPlaceholder(new Label("暂无预约，连接数据库后提交第一条申请。"));
         bookings.getSelectionModel().selectedItemProperty().addListener((o, previous, current) -> updateCancelButton());
         refresh();
@@ -58,14 +66,22 @@ public class BookingController {
     @FXML private void refresh() { refreshWithMessage("数据已刷新。"); }
 
     private void refreshWithMessage(String message) {
+        refreshWithMessage(message, false);
+    }
+
+    private void refreshWithMessage(String message, boolean showSuccessMotion) {
         EquipmentOption selected = equipment.getValue();
         execute(service::load, data -> {
             equipment.getItems().setAll(data.equipment());
             equipment.setValue(null);
             if (data.equipment().contains(selected)) equipment.setValue(selected);
-            bookings.getItems().setAll(data.bookings());
+            allBookings = List.copyOf(data.bookings());
+            applyBookingFilter();
             result.setText(message + " 共 " + data.equipment().size() + " 件状态正常的器材，"
                     + data.bookings().size() + " 条个人记录。");
+            if (showSuccessMotion) {
+                UiMotion.playSuccessFocus(result);
+            }
         }, message.equals("数据已刷新。") ? "刷新失败。" : message + " 列表读取失败。");
     }
 
@@ -93,7 +109,7 @@ public class BookingController {
             }
             execute(() -> service.submit(selected.id(), requested, text), id -> {
                 purpose.clear();
-                refreshWithMessage("申请 #" + id + " 已提交，等待审批。");
+                refreshWithMessage("申请 #" + id + " 已提交，等待审批。", true);
             }, "提交未确认，请刷新我的预约查看结果后再试。");
         } catch (IllegalArgumentException ex) {
             result.setText(ex.getMessage());
@@ -108,11 +124,13 @@ public class BookingController {
         }
         var dialog = new Alert(Alert.AlertType.CONFIRMATION,
                 "取消申请 #" + selected.id() + "？记录会保留为已取消。", ButtonType.OK, ButtonType.CANCEL);
+        Window owner = ownerWindow();
+        if (owner != null) dialog.initOwner(owner);
         if (dialog.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
         execute(() -> {
             service.cancel(selected.id());
             return selected.id();
-        }, id -> refreshWithMessage("申请 #" + id + " 已取消。"), "取消未确认，请刷新查看最新状态。");
+        }, id -> refreshWithMessage("申请 #" + id + " 已取消。", true), "取消未确认，请刷新查看最新状态。");
     }
 
     @FXML private void replaceEquipment() {
@@ -123,9 +141,11 @@ public class BookingController {
             var dialog=new ChoiceDialog<>(data.items().getFirst(),data.items());
             dialog.setTitle("确认换机");dialog.setHeaderText("预约 #"+selected.id()+" · 原借还时段保持不变");
             dialog.setContentText("选择替代器材");
+            Window owner = ownerWindow();
+            if (owner != null) dialog.initOwner(owner);
             dialog.showAndWait().ifPresent(item -> execute(() -> {
                 replacements.replace(selected.id(),data.original(),item.id(),"学生确认同型号故障换机");return null;
-            }, ignored -> refreshWithMessage("换机成功，预约已恢复为已批准。"),"换机失败，请刷新后重试。"));
+            }, ignored -> refreshWithMessage("换机成功，预约已恢复为已批准。", true),"换机失败，请刷新后重试。"));
         }, "查询替代器材失败。");
     }
     private record ReplacementOptions(long original, java.util.List<cn.edu.camera.replacement.EquipmentItem> items) {}
@@ -172,6 +192,7 @@ public class BookingController {
     private void setBusy(boolean value) {
         busy = value;
         form.setDisable(value);
+        bookingFilter.setDisable(value);
         refreshButton.setDisable(value);
         bookings.setDisable(value);
         updateCancelButton();
@@ -183,5 +204,27 @@ public class BookingController {
         replacementButton.setDisable(busy || selected == null || selected.status() != ReservationStatus.REPLACEMENT_REQUIRED);
         detail.setText(selected==null ? "选中预约可查看审批意见和归还验收。" :
             "审批意见："+(selected.reviewNote()==null?"暂无":selected.reviewNote())+"　归还验收："+(selected.returnNote()==null?"暂无":selected.returnNote()));
+    }
+
+    private void applyBookingFilter() {
+        String filter = bookingFilter.getValue();
+        bookings.getItems().setAll(allBookings.stream()
+                .filter(record -> switch (filter == null ? "全部记录" : filter) {
+                    case "进行中" -> switch (record.status()) {
+                        case PENDING, APPROVED, CHECKED_OUT, REPLACEMENT_REQUIRED -> true;
+                        default -> false;
+                    };
+                    case "已结束" -> switch (record.status()) {
+                        case REJECTED, CANCELLED, RETURNED -> true;
+                        default -> false;
+                    };
+                    default -> true;
+                })
+                .toList());
+        updateCancelButton();
+    }
+
+    private Window ownerWindow() {
+        return bookings.getScene() == null ? null : bookings.getScene().getWindow();
     }
 }

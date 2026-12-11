@@ -9,45 +9,52 @@
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.geometry.Insets?>
-<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="cn.edu.camera.equipment.EquipmentController" spacing="12">
-  <padding><Insets top="20" right="24" bottom="20" left="24"/></padding>
-  <VBox spacing="4">
-    <Label text="器材管理" style="-fx-font-size: 22px; -fx-font-weight: bold;"/>
-    <Label text="按编号、名称或型号查找器材。编辑为维修状态时，相关预约将自动进入换机流程，请在备注中填写故障原因。" wrapText="true" style="-fx-text-fill: #555;"/>
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="cn.edu.camera.equipment.EquipmentController" spacing="14" styleClass="page">
+  <padding><Insets top="22" right="26" bottom="22" left="26"/></padding>
+  <VBox styleClass="page-header">
+    <Label text="器材管理" styleClass="page-title"/>
+    <Label text="按编号、名称或型号查找器材。维修状态会影响相关预约，请在备注中写明原因。" wrapText="true" styleClass="page-subtitle"/>
   </VBox>
-  <HBox spacing="8" alignment="CENTER_LEFT">
-    <Label text="关键词"/>
-    <TextField fx:id="keywordField" promptText="编号 / 名称 / 型号 / 类别 / 备注" prefWidth="280" onAction="#reload"/>
-    <Label text="状态"/>
-    <ComboBox fx:id="statusFilter" prefWidth="120"/>
-    <Button text="查询" onAction="#reload"/>
-    <Button fx:id="refreshButton" text="刷新" onAction="#reload"/>
-    <Button text="重置条件" onAction="#resetFilters"/>
-  </HBox>
-  <HBox spacing="8" alignment="CENTER_LEFT">
-    <Button fx:id="addButton" text="新增器材" onAction="#createEquipment"/>
-    <Button fx:id="editButton" text="编辑选中" onAction="#editEquipment"/>
-    <Button fx:id="deleteButton" text="删除选中" onAction="#deleteEquipment" style="-fx-text-fill: #b91c1c;"/>
-    <Region HBox.hgrow="ALWAYS"/>
-    <Label text="编辑/删除前请先在表格中选中一行" style="-fx-text-fill: #777;"/>
-  </HBox>
-  <HBox spacing="8" alignment="CENTER_LEFT">
-    <Label fx:id="summaryLabel" style="-fx-text-fill: #333; -fx-font-weight: bold;" text="正在统计…"/>
-    <Region HBox.hgrow="ALWAYS"/>
-  </HBox>
-  <TableView fx:id="equipmentTable" VBox.vgrow="ALWAYS">
-    <placeholder>
-      <Label text="正在从数据库读取器材列表…"/>
-    </placeholder>
-    <columns>
-      <TableColumn fx:id="assetCodeColumn" text="器材编号" prefWidth="110"/>
-      <TableColumn fx:id="nameColumn" text="名称" prefWidth="150"/>
-      <TableColumn fx:id="categoryColumn" text="类别" prefWidth="90"/>
-      <TableColumn fx:id="modelCodeColumn" text="型号" prefWidth="140"/>
-      <TableColumn fx:id="statusColumn" text="状态" prefWidth="80"/>
-      <TableColumn fx:id="notesColumn" text="备注" prefWidth="260"/>
-      <TableColumn fx:id="createdAtColumn" text="入库时间" prefWidth="130"/>
-    </columns>
-  </TableView>
-  <Label fx:id="messageLabel" wrapText="true" style="-fx-text-fill: #555;" text="正在读取数据库…"/>
+
+  <VBox spacing="12" styleClass="section-card">
+    <HBox styleClass="toolbar">
+      <Label text="关键词" styleClass="field-label"/>
+      <TextField fx:id="keywordField" promptText="编号 / 名称 / 型号 / 类别 / 备注" prefWidth="300" onAction="#reload" HBox.hgrow="ALWAYS"/>
+      <Label text="状态" styleClass="field-label"/>
+      <ComboBox fx:id="statusFilter" prefWidth="130"/>
+      <Button text="查询" onAction="#reload" styleClass="primary"/>
+      <Button fx:id="refreshButton" text="刷新" onAction="#reload" styleClass="ghost"/>
+      <Button text="重置" onAction="#resetFilters" styleClass="ghost"/>
+    </HBox>
+    <HBox styleClass="action-bar">
+      <Button fx:id="addButton" text="新增器材" onAction="#createEquipment" styleClass="primary"/>
+      <Button fx:id="editButton" text="编辑选中" onAction="#editEquipment"/>
+      <Button fx:id="deleteButton" text="删除选中" onAction="#deleteEquipment" styleClass="danger"/>
+      <Region HBox.hgrow="ALWAYS"/>
+      <Label text="先选中表格中的器材，再进行编辑或删除" styleClass="muted"/>
+    </HBox>
+  </VBox>
+
+  <VBox spacing="10" styleClass="data-card" VBox.vgrow="ALWAYS">
+    <HBox alignment="CENTER_LEFT">
+      <Label text="器材列表" styleClass="section-title"/>
+      <Region HBox.hgrow="ALWAYS"/>
+      <Label fx:id="summaryLabel" text="正在统计…" styleClass="summary-chip"/>
+    </HBox>
+    <TableView fx:id="equipmentTable" VBox.vgrow="ALWAYS">
+      <placeholder>
+        <Label text="正在从数据库读取器材列表…"/>
+      </placeholder>
+      <columns>
+        <TableColumn fx:id="assetCodeColumn" text="器材编号" prefWidth="110"/>
+        <TableColumn fx:id="nameColumn" text="名称" prefWidth="150"/>
+        <TableColumn fx:id="categoryColumn" text="类别" prefWidth="90"/>
+        <TableColumn fx:id="modelCodeColumn" text="型号" prefWidth="140"/>
+        <TableColumn fx:id="statusColumn" text="状态" prefWidth="80"/>
+        <TableColumn fx:id="notesColumn" text="备注" prefWidth="260"/>
+        <TableColumn fx:id="createdAtColumn" text="入库时间" prefWidth="130"/>
+      </columns>
+    </TableView>
+    <Label fx:id="messageLabel" wrapText="true" text="正在读取数据库…" styleClass="status-strip" maxWidth="Infinity"/>
+  </VBox>
 </VBox>
