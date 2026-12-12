@@ -41,6 +41,8 @@ public class ReservationCalendar extends VBox {
     private boolean selectionEnabled = true;
     private LocalDateTime pressedStart;
     private LocalDateTime pressedEnd;
+    private LocalDateTime anchor;
+    private boolean validDrag;
 
     public ReservationCalendar() {
         setSpacing(8);
@@ -49,9 +51,29 @@ public class ReservationCalendar extends VBox {
         grid.setVgap(2);
         scroll.setFitToWidth(true);
         scroll.setPrefHeight(360);
+        scroll.setId("calendarScroll");
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.setStyle("-fx-background-color: transparent;");
         scroll.setStyle("-fx-background: transparent; -fx-background-color: transparent;");
+        setId("reservationCalendar");
+        grid.setOnMousePressed(e -> {
+            if (e.getButton() != javafx.scene.input.MouseButton.PRIMARY) return;
+            var start = at(e.getSceneX(), e.getSceneY());
+            if (start == null || !selectionEnabled || start.isBefore(LocalDateTime.now()) || isBusy(start,start.plusMinutes(30))) return;
+            anchor=start; selectedWindow.set(null); onSelection.accept(null);
+            dragTo(start); e.consume();
+        });
+        grid.setOnMouseDragged(e -> {
+            if (anchor == null) return;
+            dragTo(at(e.getSceneX(), e.getSceneY())); e.consume();
+        });
+        grid.setOnMouseReleased(e -> {
+            if (anchor == null) return;
+            dragTo(at(e.getSceneX(), e.getSceneY()));
+            var chosen = validDrag ? new TimeWindow(pressedStart, pressedEnd) : null;
+            anchor=null; pressedStart=null; pressedEnd=null;
+            selectedWindow.set(chosen); onSelection.accept(chosen); rebuild(); e.consume();
+        });
         getChildren().addAll(scroll, legend());
         rebuild();
     }
@@ -91,7 +113,9 @@ public class ReservationCalendar extends VBox {
     }
 
     public void clearSelection() {
+        anchor=null; pressedStart=null; pressedEnd=null; validDrag=false;
         selectedWindow.set(null);
+        onSelection.accept(null);
         rebuild();
     }
 
@@ -147,6 +171,8 @@ public class ReservationCalendar extends VBox {
         cell.getStyleClass().add("calendar-slot");
         cell.setMaxWidth(Double.MAX_VALUE);
         cell.setMinHeight(18);
+        cell.setUserData(start);
+        cell.setId("slot-" + date + "-" + row);
         BusySlot busy = findBusy(start, end);
         if (busy != null) {
             cell.getStyleClass().add("busy");
@@ -154,7 +180,7 @@ public class ReservationCalendar extends VBox {
                     + "–" + busy.end().format(TIME_FORMAT)));
             return cell;
         }
-        if (!selectionEnabled) {
+        if (!selectionEnabled || start.isBefore(LocalDateTime.now())) {
             cell.getStyleClass().add("disabled");
             return cell;
         }
@@ -162,39 +188,11 @@ public class ReservationCalendar extends VBox {
                 selectedWindow.get().start(), selectedWindow.get().end())) {
             cell.getStyleClass().add("selected");
         }
-        cell.setOnMousePressed(event -> {
-            if (isBusy(start, end)) return;
-            pressedStart = start;
-            pressedEnd = end;
-            selectedWindow.set(null);
-            refreshSelectionStyles();
-            event.consume();
-        });
-        cell.setOnMouseDragEntered(event -> {
-            if (pressedStart == null || !CalendarGrid.sameDay(pressedStart, start)) return;
-            LocalDateTime low = start.isBefore(pressedStart) ? start : pressedStart;
-            LocalDateTime high = end.isAfter(pressedEnd) ? end : pressedEnd;
-            if (rangeBusy(low, high)) return;
-            pressedStart = low;
-            pressedEnd = high;
-            refreshSelectionStyles();
-        });
-        cell.setOnMouseReleased(event -> {
-            if (pressedStart == null) return;
-            TimeWindow window = CalendarGrid.window(pressedStart, pressedEnd);
-            pressedStart = null;
-            pressedEnd = null;
-            if (!rangeBusy(window.start(), window.end())) {
-                selectedWindow.set(window);
-                onSelection.accept(window);
-            }
-            rebuild();
-        });
         return cell;
     }
 
     private void refreshSelectionStyles() {
-        if (pressedStart == null) return;
+        // Clear old preview even when the current pointer is invalid.
         for (var node : grid.getChildren()) {
             if (!(node instanceof Region cell) || !cell.getStyleClass().contains("calendar-slot")) continue;
             if (cell.getStyleClass().contains("busy")) continue;
@@ -204,10 +202,27 @@ public class ReservationCalendar extends VBox {
             LocalDateTime start = CalendarGrid.cellStart(startDate.plusDays(column - 1), row - 1);
             LocalDateTime end = start.plusMinutes(CalendarGrid.SLOT_MINUTES);
             cell.getStyleClass().remove("selected");
-            if (CalendarGrid.overlaps(start, end, pressedStart, pressedEnd)) {
+            if (validDrag && pressedStart != null && CalendarGrid.overlaps(start, end, pressedStart, pressedEnd)) {
                 cell.getStyleClass().add("selected");
             }
         }
+    }
+
+    private LocalDateTime at(double sceneX, double sceneY) {
+        for (var node : grid.getChildren()) {
+            if (node.getUserData() instanceof LocalDateTime time && node.contains(node.sceneToLocal(sceneX, sceneY))) return time;
+        }
+        return null;
+    }
+
+    private void dragTo(LocalDateTime target) {
+        validDrag=false;
+        if (target != null && anchor != null) {
+            pressedStart=anchor.isBefore(target) ? anchor : target;
+            pressedEnd=(anchor.isAfter(target) ? anchor : target).plusMinutes(CalendarGrid.SLOT_MINUTES);
+            validDrag=!pressedStart.isBefore(LocalDateTime.now()) && !rangeBusy(pressedStart,pressedEnd);
+        }
+        refreshSelectionStyles();
     }
 
     private boolean rangeBusy(LocalDateTime start, LocalDateTime end) {

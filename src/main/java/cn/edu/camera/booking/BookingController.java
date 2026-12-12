@@ -19,13 +19,13 @@ import javafx.util.StringConverter;
 
 /** Member 2: equipment discovery and single-item applications. */
 public class BookingController extends StudentPageController {
-    @FXML private ComboBox<String> category, model;
-    @FXML private TextField keyword, startTime, endTime;
-    @FXML private DatePicker startDate, endDate;
+    @FXML private ComboBox<String> category, brand, model;
+    @FXML private TextField keyword;
+
     @FXML private TextArea purpose;
     @FXML private TableView<EquipmentOption> equipmentTable;
-    @FXML private TableColumn<EquipmentOption, String> assetColumn, nameColumn, categoryColumn, modelColumn;
-    @FXML private Label catalogCount, selectedName, selectedCode, purposeCount;
+    @FXML private TableColumn<EquipmentOption, String> brandColumn, nameColumn, categoryColumn, modelColumn;
+    @FXML private Label catalogCount, selectedName, timeSummary, purposeCount;
     @FXML private Button submitButton, checkButton, detailButton;
     @FXML private VBox calendarSlot, rankingSlot, kitSlot;
     private List<EquipmentOption> catalog = List.of();
@@ -35,13 +35,21 @@ public class BookingController extends StudentPageController {
     private StudentFeatures features;
 
     @FXML private void initialize() {
-        startDate.setValue(LocalDate.now().plusDays(1));
-        endDate.setValue(LocalDate.now().plusDays(1));
+
+
         category.setConverter(new StringConverter<>() {
             @Override public String toString(String code) { return code == null ? "全部类别" : EquipmentService.categoryLabel(code); }
             @Override public String fromString(String text) { return text; }
         });
-        assetColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().assetCode()));
+        model.setConverter(new StringConverter<>() {
+            public String toString(String value) { return value == null ? "全部型号" : value; }
+            public String fromString(String value) { return value; }
+        });
+        brand.setConverter(new StringConverter<>() {
+            public String toString(String value) { return value == null ? "全部品牌" : value; }
+            public String fromString(String value) { return value; }
+        });
+        brandColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().brandLabel()));
         nameColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().name()));
         categoryColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(EquipmentService.categoryLabel(c.getValue().category())));
         modelColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().model()));
@@ -55,23 +63,19 @@ public class BookingController extends StudentPageController {
         });
         equipmentTable.getSelectionModel().selectedItemProperty().addListener((o, old, item) -> {
             selection.set(item);
-            selectedName.setText(item == null ? "先从左侧选择一件器材" : item.name());
-            selectedCode.setText(item == null ? "每条申请对应一件具体器材" : item.assetCode() + " · " + item.model());
+            selectedName.setText(item == null ? "未选择器材" : item.name());
+            selectTime(null);
             updateActions();
         });
         category.valueProperty().addListener((o, old, value) -> {
             if (filtering) return;
-            rebuildModels(null);
+            rebuildBrands(null); rebuildModels(null);
             filter();
         });
+        brand.valueProperty().addListener((o, old, value) -> { if (!filtering) { rebuildModels(null); filter(); } });
         model.valueProperty().addListener((o, old, value) -> { if (!filtering) filter(); });
         keyword.textProperty().addListener((o, old, value) -> filter());
         purpose.textProperty().addListener((o, old, value) -> purposeCount.setText(value.codePointCount(0, value.length()) + " / 500 字"));
-        startDate.valueProperty().addListener((o, old, value) -> updateWindow());
-        endDate.valueProperty().addListener((o, old, value) -> updateWindow());
-        startTime.textProperty().addListener((o, old, value) -> updateWindow());
-        endTime.textProperty().addListener((o, old, value) -> updateWindow());
-        updateWindow();
         updateActions();
         features = StudentFeatures.discover(text -> message(text, true));
         var context = context();
@@ -88,9 +92,10 @@ public class BookingController extends StudentPageController {
                 });
     }
 
-    @FXML private void refresh() {
+    @FXML private void refresh() { refreshCatalog(""); }
+    private void refreshCatalog(String successMessage) {
         var previous = selection.get();
-        String oldCategory = category.getValue(), oldModel = model.getValue();
+        String oldCategory = category.getValue(), oldBrand = brand.getValue(), oldModel = model.getValue();
         execute(service::loadCatalog, data -> {
             catalog = List.copyOf(data);
             filtering = true;
@@ -98,17 +103,17 @@ public class BookingController extends StudentPageController {
             category.getItems().addFirst(null);
             category.setValue(category.getItems().contains(oldCategory) ? oldCategory : null);
             filtering = false;
-            rebuildModels(oldModel);
+            rebuildBrands(oldBrand); rebuildModels(oldModel);
             filter();
             if (previous != null) equipmentTable.getItems().stream().filter(e -> e.id() == previous.id())
                     .findFirst().ifPresent(e -> equipmentTable.getSelectionModel().select(e));
-            message("器材已更新。设备状态正常不代表所选时段空闲，请先检查时段。", false);
+            message(successMessage, false);
         }, "器材列表读取失败。");
     }
 
     private void rebuildModels(String preferred) {
         filtering = true;
-        model.getItems().setAll(StudentFilters.catalog(catalog, category.getValue(), null, "")
+        model.getItems().setAll(StudentFilters.catalog(catalog, category.getValue(), brand.getValue(), null, "")
                 .stream().map(EquipmentOption::model).distinct().sorted().toList());
         model.getItems().addFirst(null);
         model.setValue(model.getItems().contains(preferred) ? preferred : null);
@@ -118,15 +123,16 @@ public class BookingController extends StudentPageController {
     private void filter() {
         if (filtering) return;
         var previous = selection.get();
-        equipmentTable.getItems().setAll(StudentFilters.catalog(catalog, category.getValue(), model.getValue(), keyword.getText()));
+        equipmentTable.getItems().setAll(StudentFilters.catalog(catalog, category.getValue(), brand.getValue(), model.getValue(), keyword.getText()));
         equipmentTable.getSelectionModel().clearSelection();
         if (previous != null) equipmentTable.getItems().stream().filter(e -> e.id() == previous.id())
                 .findFirst().ifPresent(e -> equipmentTable.getSelectionModel().select(e));
-        catalogCount.setText("共 " + equipmentTable.getItems().size() + " 件器材 · 双击查看详情");
+        catalogCount.setText("共 " + equipmentTable.getItems().size() + " 件器材");
     }
 
     @FXML private void resetFilters() {
         category.setValue(null);
+        brand.setValue(null);
         model.setValue(null);
         keyword.clear();
         filter();
@@ -142,20 +148,31 @@ public class BookingController extends StudentPageController {
         }
         keyword.clear();
         category.setValue(item.get().category());
+        brand.setValue(item.get().brandLabel());
         model.setValue(item.get().model());
         equipmentTable.getSelectionModel().select(item.get());
         equipmentTable.scrollTo(item.get());
     }
 
-    private void selectTime(TimeWindow time) {
-        if (disposed || busy || time == null) return;
-        startDate.setValue(time.start().toLocalDate());
-        endDate.setValue(time.end().toLocalDate());
-        startTime.setText(time.start().toLocalTime().toString());
-        endTime.setText(time.end().toLocalTime().toString());
-        updateWindow();
+    private void rebuildBrands(String preferred) {
+        filtering=true;
+        brand.getItems().setAll(StudentFilters.catalog(catalog,category.getValue(),null,"").stream().map(EquipmentOption::brandLabel).distinct().sorted().toList());
+        brand.getItems().addFirst(null);
+        brand.setValue(brand.getItems().contains(preferred) ? preferred : null);
+        filtering=false;
     }
 
+    private void selectTime(TimeWindow time) {
+        if (disposed) return;
+        window.set(time);
+        if(time == null) timeSummary.setText("未选择时段");
+        else {
+            var format=java.time.format.DateTimeFormatter.ofPattern("MM-dd HH:mm");
+            long minutes=java.time.Duration.between(time.start(),time.end()).toMinutes();
+            timeSummary.setText(time.start().format(format)+" → "+time.end().format(format)+"  ·  "+minutes/60+"小时"+(minutes%60==0?"":minutes%60+"分钟"));
+        }
+        updateActions();
+    }
     @FXML private void showDetails() {
         var item = selection.get();
         if (item == null || busy || disposed) return;
@@ -175,7 +192,7 @@ public class BookingController extends StudentPageController {
                 note.setWrapText(true);
                 var info = new VBox(12, new Label("资产编号：" + item.assetCode()),
                         new Label("类别：" + EquipmentService.categoryLabel(item.category())),
-                        new Label("型号：" + item.model()), new Label("设备状态：正常（借用时段以审批为准）"), note);
+                        new Label("品牌：" + item.brandLabel()), new Label("型号：" + item.model()), new Label("设备状态：正常"), note);
                 info.setPrefWidth(440);
                 dialog.getDialogPane().setContent(info);
             }
@@ -191,8 +208,8 @@ public class BookingController extends StudentPageController {
             var item = selectedEquipment();
             var time = readTime();
             execute(() -> service.hasConflict(item.id(), time), conflict -> message(conflict
-                    ? "此时段存在占用或逾期未还记录。可调整时段；提交申请后仍需管理员审批。"
-                    : "此时段暂未发现冲突。检查不会锁定器材，最终以审批为准。", conflict), "时段检查失败。");
+                    ? "时段已占用"
+                    : "时段可申请", conflict), "时段检查失败。");
         } catch (IllegalArgumentException ex) { message(ex.getMessage(), true); }
     }
 
@@ -205,8 +222,10 @@ public class BookingController extends StudentPageController {
             if (text.strip().codePointCount(0, text.strip().length()) > 500)
                 throw new IllegalArgumentException("用途最多填写 500 个字。");
             execute(() -> service.submit(item.id(), time, text), id -> {
-                purpose.clear();
-                message("申请 #" + id + " 已提交，等待审批。请进入“我的预约”查看进度。", false);
+                purpose.clear(); resetFilters(); equipmentTable.getSelectionModel().clearSelection(); selectTime(null); features.reset();
+                var page=(ScrollPane)controls.getScene().lookup("#bookingPage");
+                if(page!=null) page.setVvalue(0);
+                refreshCatalog("预约 #" + id + " 已提交");
             }, "提交结果未确认，请先到“我的预约”刷新核实，避免重复提交。");
         } catch (IllegalArgumentException ex) { message(ex.getMessage(), true); }
     }
@@ -217,32 +236,14 @@ public class BookingController extends StudentPageController {
     }
 
     private TimeWindow readTime() {
-        try {
-            startDate.commitValue();
-            endDate.commitValue();
-            var time = parseWindow();
-            if (!time.end().isAfter(LocalDateTime.now())) throw new IllegalArgumentException("借用时段已结束，请重新选择。");
-            window.set(time);
-            return time;
-        } catch (DateTimeParseException ex) {
-            throw new IllegalArgumentException("请输入有效日期和时间，例如 2026-12-20、14:30。");
-        }
+        var time=window.get();
+        if(time==null)throw new IllegalArgumentException("请选择预约时段。");
+        if(time.start().isBefore(LocalDateTime.now()))throw new IllegalArgumentException("请选择未来时段。");
+        return time;
     }
-
-    private TimeWindow parseWindow() {
-        if (startDate.getValue() == null || endDate.getValue() == null)
-            throw new IllegalArgumentException("请选择借出和归还日期。");
-        return new TimeWindow(startDate.getValue().atTime(LocalTime.parse(startTime.getText().strip())),
-                endDate.getValue().atTime(LocalTime.parse(endTime.getText().strip())));
-    }
-
-    private void updateWindow() {
-        try { window.set(parseWindow()); } catch (RuntimeException ex) { window.set(null); }
-    }
-
     private void updateActions() {
         boolean unavailable = selection.get() == null;
-        submitButton.setDisable(unavailable);
+        submitButton.setDisable(unavailable || window.get()==null);
         checkButton.setDisable(unavailable);
         detailButton.setDisable(unavailable);
     }

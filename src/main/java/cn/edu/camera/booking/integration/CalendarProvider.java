@@ -16,13 +16,15 @@ public final class CalendarProvider implements StudentFeatureProvider {
     private static final class CalendarFeature implements Feature {
         private final ReservationCalendar calendar = new ReservationCalendar();
         private final DatePicker from = new DatePicker(LocalDate.now());
-        private final Label message = new Label("请选择器材查看占用。");
-        private final VBox view = new VBox(10, new Label("预约日历"), from, message, calendar);
+        private final Label message = new Label("");
+        private final VBox view = new VBox(8, new javafx.scene.layout.HBox(12, new Label("预约日期"), from), message, calendar);
         private final Context context;
         private int version;
         private boolean closed;
         private final ChangeListener<cn.edu.camera.booking.EquipmentOption> listener;
         CalendarFeature(Context context) {
+            from.setId("calendarDate");
+            message.visibleProperty().bind(message.textProperty().isNotEmpty()); message.managedProperty().bind(message.visibleProperty());
             this.context=context;
             view.getStylesheets().add(getClass().getResource("/styles/upgrade.css").toExternalForm());
             listener=(o,a,b)->reload();
@@ -33,19 +35,22 @@ public final class CalendarProvider implements StudentFeatureProvider {
         }
         private void reload() {
             int request=++version;
+            calendar.clearSelection();
             calendar.setSelectionEnabled(false);
             calendar.setBusySlots(java.util.List.of());
             var item=context.equipment().getValue();
             LocalDate date=from.getValue();
-            if(item==null || date==null) { message.setText("请选择器材和日历日期。"); return; }
             calendar.setStartDate(date);
-            message.setText("正在查询占用…");
+            if(item==null || date==null) { message.setText("选择器材后查看日历"); return; }
+            calendar.setStartDate(date);
+            message.setText("加载中…");
             BackgroundTasks.run("student-calendar",()->new CalendarService().busySlots(item.id(),date,7),slots->{
                 if(closed || request!=version)return;
                 calendar.setBusySlots(slots); calendar.setSelectionEnabled(true);
-                message.setText("拖选空闲时段可填写预约时间；最终以审批为准。");
+                message.setText("");
             },error->{if(!closed && request==version)message.setText("日历加载失败，请重新选择日期重试。");});
         }
+        public void reset(){ from.setValue(LocalDate.now()); reload(); }
         public Node view(){return view;}
         public void close(){closed=true;version++;context.equipment().removeListener(listener);calendar.setOnSelection(null);}
     }

@@ -24,6 +24,7 @@ public interface StudentFeatureProvider {
 
     interface Feature extends AutoCloseable {
         Node view();
+        default void reset() {}
         @Override default void close() {}
     }
 }

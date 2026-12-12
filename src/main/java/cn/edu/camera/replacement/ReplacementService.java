@@ -142,9 +142,9 @@ public class ReplacementService {
         ReplacementRepository.UserAccess user = repository
                 .findUserAccess(connection, operatorUsername)
                 .orElseThrow(() -> new IllegalArgumentException(
-                        "管理员身份不存在，请导入演示数据或检查当前账号。"));
+                        "管理员身份无效，请重新登录。"));
         if (!"ADMIN".equals(user.role())) {
-            throw new IllegalArgumentException("管理员身份不存在，请导入演示数据或检查当前账号。");
+            throw new IllegalArgumentException("管理员身份无效，请重新登录。");
         }
         return user.id();
     }

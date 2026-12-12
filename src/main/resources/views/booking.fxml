@@ -1,60 +1,41 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<ScrollPane xmlns:fx="http://javafx.com/fxml/1" fx:controller="cn.edu.camera.booking.BookingController"
-            fitToWidth="true" hbarPolicy="NEVER" styleClass="student-page" stylesheets="@../styles/student.css">
-  <content><VBox spacing="16" styleClass="student-content">
-    <VBox spacing="6">
-      <Label text="为下一次拍摄，找到合适的器材" styleClass="student-title"/>
-      <Label text="选择类别与型号，再选具体器材，填写借还时间即可申请。" styleClass="student-muted"/>
-    </VBox>
-    <Label fx:id="result" text="准备读取器材…" wrapText="true" maxWidth="1.7976931348623157E308" styleClass="student-notice"/>
-    <VBox fx:id="controls" spacing="16">
-      <HBox spacing="18" alignment="TOP_LEFT">
-        <VBox spacing="14" HBox.hgrow="ALWAYS" minWidth="540" styleClass="student-card">
-          <HBox alignment="CENTER_LEFT" spacing="10">
-            <Label text="器材查询" styleClass="student-section"/><Region HBox.hgrow="ALWAYS"/>
-            <Button fx:id="refreshButton" text="刷新器材" onAction="#refresh"/>
-          </HBox>
-          <FlowPane hgap="8" vgap="8">
-            <ComboBox fx:id="category" promptText="全部类别" prefWidth="145"/>
-            <ComboBox fx:id="model" promptText="全部型号 / 版本" prefWidth="200"/>
-            <Button text="重置" onAction="#resetFilters"/>
-          </FlowPane>
-          <TextField fx:id="keyword" promptText="搜索名称、型号或资产编号"/>
-          <TableView fx:id="equipmentTable" prefHeight="300" minHeight="220">
-            <columns>
-              <TableColumn fx:id="assetColumn" text="资产编号" prefWidth="110"/>
-              <TableColumn fx:id="nameColumn" text="器材名称" prefWidth="185"/>
-              <TableColumn fx:id="categoryColumn" text="类别" prefWidth="75"/>
-              <TableColumn fx:id="modelColumn" text="型号 / 版本" prefWidth="155"/>
-            </columns>
-          </TableView>
-          <HBox alignment="CENTER_LEFT" spacing="8">
-            <Label fx:id="catalogCount" text="正在读取器材…" styleClass="student-muted" HBox.hgrow="ALWAYS"/>
-            <Region HBox.hgrow="ALWAYS"/>
-            <Button fx:id="detailButton" text="查看详情" onAction="#showDetails"/>
-          </HBox>
-        </VBox>
-        <VBox spacing="12" prefWidth="350" minWidth="330" maxWidth="350" styleClass="student-card">
-          <Label text="填写预约" styleClass="student-section"/>
-          <Label fx:id="selectedName" text="先从左侧选择一件器材" wrapText="true" styleClass="student-selected"/>
-          <Label fx:id="selectedCode" text="每条申请对应一件具体器材" wrapText="true" styleClass="student-muted"/>
-          <Separator/>
-          <Label text="借出时间"/>
-          <HBox spacing="8"><DatePicker fx:id="startDate" prefWidth="190"/><TextField fx:id="startTime" text="14:00" prefWidth="78"/></HBox>
-          <Label text="归还时间"/>
-          <HBox spacing="8"><DatePicker fx:id="endDate" prefWidth="190"/><TextField fx:id="endTime" text="16:00" prefWidth="78"/></HBox>
-          <HBox><Label text="借用用途"/><Region HBox.hgrow="ALWAYS"/><Label fx:id="purposeCount" text="0 / 500 字" styleClass="student-muted"/></HBox>
-          <TextArea fx:id="purpose" promptText="例如：学院活动拍摄、课程短片制作" prefRowCount="3" wrapText="true"/>
-          <HBox spacing="10">
-            <Button fx:id="checkButton" text="检查时段" onAction="#checkTime"/>
-            <Button fx:id="submitButton" text="提交申请" onAction="#submit" styleClass="student-primary"/>
-          </HBox>
-          <Label text="检查不会预留器材，提交后请等待管理员审批。" wrapText="true" styleClass="student-muted"/>
-        </VBox>
-      </HBox>
-      <VBox fx:id="calendarSlot" visible="false" managed="false"/>
+<ScrollPane fx:id="bookingPage" xmlns:fx="http://javafx.com/fxml/1" fx:controller="cn.edu.camera.booking.BookingController" fitToWidth="true" hbarPolicy="NEVER" styleClass="student-page" stylesheets="@../styles/student.css">
+  <content><VBox spacing="14" styleClass="student-content">
+    <Label text="器材预约" styleClass="student-title"/>
+    <Label fx:id="result" text="" wrapText="true" maxWidth="1.7976931348623157E308" styleClass="student-notice"/>
+    <VBox fx:id="controls" spacing="14">
+      <VBox spacing="10" styleClass="student-card">
+        <HBox spacing="10" alignment="CENTER_LEFT">
+          <ComboBox fx:id="category" promptText="全部类别" prefWidth="145"/>
+          <ComboBox fx:id="brand" promptText="全部品牌" prefWidth="150"/>
+          <ComboBox fx:id="model" promptText="全部型号" prefWidth="200"/>
+          <TextField fx:id="keyword" promptText="搜索器材" HBox.hgrow="ALWAYS"/>
+          <Button text="重置" onAction="#resetFilters"/>
+          <Button fx:id="refreshButton" text="刷新" onAction="#refresh"/>
+        </HBox>
+        <TableView fx:id="equipmentTable" prefHeight="190" minHeight="150">
+          <columns>
+            <TableColumn fx:id="nameColumn" text="器材" prefWidth="320"/>
+            <TableColumn fx:id="categoryColumn" text="类别" prefWidth="160"/>
+            <TableColumn fx:id="brandColumn" text="品牌" prefWidth="220"/>
+            <TableColumn fx:id="modelColumn" text="型号" prefWidth="330"/>
+          </columns>
+        </TableView>
+        <HBox alignment="CENTER_LEFT"><Label fx:id="catalogCount" styleClass="student-muted"/><Region HBox.hgrow="ALWAYS"/><Button fx:id="detailButton" text="详情" onAction="#showDetails"/></HBox>
+      </VBox>
+      <VBox spacing="10" styleClass="student-card">
+        <Label fx:id="selectedName" text="未选择器材" styleClass="student-section"/>
+        <VBox fx:id="calendarSlot"/>
+        <Label fx:id="timeSummary" text="未选择时段" styleClass="student-selected"/>
+        <HBox alignment="CENTER_LEFT"><Label text="用途"/><Region HBox.hgrow="ALWAYS"/><Label fx:id="purposeCount" text="0 / 500 字" styleClass="student-muted"/></HBox>
+        <TextArea fx:id="purpose" promptText="借用用途" prefRowCount="2" wrapText="true"/>
+        <HBox spacing="10" alignment="CENTER_RIGHT">
+          <Button fx:id="checkButton" text="检查时段" onAction="#checkTime"/>
+          <Button fx:id="submitButton" text="提交预约" onAction="#submit" styleClass="student-primary"/>
+        </HBox>
+      </VBox>
       <VBox fx:id="rankingSlot" visible="false" managed="false"/>
       <VBox fx:id="kitSlot" visible="false" managed="false"/>
     </VBox>

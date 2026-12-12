@@ -48,6 +48,7 @@ public final class StudentFeatures implements AutoCloseable {
         }
     }
 
+    public void reset() { mounted.values().forEach(StudentFeatureProvider.Feature::reset); }
     @Override public void close() {
         mounted.values().forEach(feature -> {
             try { feature.close(); } catch (RuntimeException ex) { ex.printStackTrace(); }

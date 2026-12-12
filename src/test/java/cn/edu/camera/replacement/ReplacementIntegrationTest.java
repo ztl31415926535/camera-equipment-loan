@@ -27,7 +27,7 @@ class ReplacementIntegrationTest {
         String password = credentials.getProperty("password");
         try (var admin = DriverManager.getConnection(server + options, user, password)) {
             try {
-                for (String script : new String[]{"001_schema.sql", "002_demo_data.sql", "004_login_and_faults.sql", "005_reservation_group.sql"}) {
+                for (String script : new String[]{"001_schema.sql", "002_demo_data.sql", "004_login_and_faults.sql", "005_reservation_group.sql", "006_brand_and_catalog_copy.sql"}) {
                     String sql = Files.readString(Path.of("database", script))
                             .replaceAll("(?m)^--.*$", "").replace("camera_loan", database);
                     for (String command : sql.split(";")) {

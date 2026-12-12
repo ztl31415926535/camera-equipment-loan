@@ -56,10 +56,10 @@ class SystemIntegrationTest {
             long target=Long.parseLong(db.value("SELECT id FROM equipment WHERE asset_code='CAM-02'"));
             long id=booking.submit(old,slot(1),"故障换机演示");admin.approve(id,null);
             var equipment=equipment(db,"admin_demo");
-            equipment.update(old,"CAM-01","示例相机一","CAMERA","DEMO-CAMERA",EquipmentStatus.MAINTENANCE,"镜头无法对焦");
+            equipment.update(old,"CAM-01","示例相机一","CAMERA","CAMERA",EquipmentStatus.MAINTENANCE,"镜头无法对焦");
             assertEquals("REPLACEMENT_REQUIRED",db.value("SELECT status FROM reservation WHERE id="+id));
             assertEquals("镜头无法对焦",db.value("SELECT reason FROM fault_report ORDER BY id DESC LIMIT 1"));
-            assertThrows(IllegalArgumentException.class,()->equipment.update(old,"CAM-01","相机","CAMERA","DEMO-CAMERA",EquipmentStatus.AVAILABLE,"修复"));
+            assertThrows(IllegalArgumentException.class,()->equipment.update(old,"CAM-01","相机","CAMERA","CAMERA",EquipmentStatus.AVAILABLE,"修复"));
             var student=replacement(db,"student_demo");assertEquals(target,student.candidates(id).getFirst().id());
             assertThrows(IllegalArgumentException.class,()->replacement(db,"admin_demo").replace(id,old,target,"管理员不能代学生确认"));
             db.execute("INSERT INTO app_user(username,display_name,role) VALUES('other','其他学生','STUDENT')");
@@ -72,7 +72,7 @@ class SystemIntegrationTest {
             assertEquals(Long.toString(target),db.value("SELECT equipment_id FROM reservation WHERE id="+id));
             assertEquals("1",db.value("SELECT COUNT(*) FROM replacement_history WHERE reservation_id="+id));
             assertThrows(IllegalArgumentException.class,()->student.replace(id,old,target,"重复点击"));
-            equipment.update(old,"CAM-01","示例相机一","CAMERA","DEMO-CAMERA",EquipmentStatus.AVAILABLE,"已修复");
+            equipment.update(old,"CAM-01","示例相机一","CAMERA","CAMERA",EquipmentStatus.AVAILABLE,"已修复");
             admin.checkOut(id);admin.returnEquipment(id,"替代器材验收完好");
             assertTrue(replacement(db,"admin_demo").history().contains("CAM-01 → CAM-02"));
         }

@@ -11,7 +11,7 @@
       <Label text="学院影像器材" styleClass="brand-title"/>
       <Label text="预约与借还系统" styleClass="brand-sub" wrapText="true"/>
       <Region VBox.vgrow="ALWAYS"/>
-      <Label text="JavaFX · MySQL　课程作业" styleClass="brand-foot"/>
+      <Label text="学院器材服务" styleClass="brand-foot"/>
     </VBox>
     <StackPane prefWidth="560" minWidth="500">
       <VBox styleClass="login-card" maxWidth="380" maxHeight="-Infinity">
@@ -51,7 +51,7 @@
           <Button fx:id="registerButton" text="注册并登录" onAction="#register" maxWidth="Infinity"/>
         </VBox>
 
-        <Label text="演示账号：student_demo / Student@123　admin_demo / Admin@123" styleClass="login-foot" wrapText="true"/>
+
       </VBox>
     </StackPane>
   </HBox>

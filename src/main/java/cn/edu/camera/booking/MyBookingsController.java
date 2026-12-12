@@ -41,7 +41,7 @@ public class MyBookingsController extends StudentPageController {
         endColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().end().format(DISPLAY)));
         purposeColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().purpose()));
         statusColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().statusText()));
-        bookings.setPlaceholder(new Label("暂无符合条件的个人预约，可切换历史记录或前往查询预约。"));
+        bookings.setPlaceholder(new Label("暂无预约"));
         bookings.getSelectionModel().selectedItemProperty().addListener((o, old, item) -> updateSelection());
         rebuildStatuses();
         updateSelection();
@@ -139,10 +139,10 @@ public class MyBookingsController extends StudentPageController {
         cancelButton.setDisable(busy || item == null || !cancellable(item));
         replacementButton.setDisable(busy || item == null || item.status() != ReservationStatus.REPLACEMENT_REQUIRED);
         if (item == null) {
-            detail.setText("选中一条预约查看处理详情");
+            detail.setText("预约详情");
             reviewDetail.setText("审批意见：—");
             returnDetail.setText("归还验收：—");
-            actionHint.setText("待审批、待换机的申请可取消；已批准或已领用的预约请联系管理员处理。");
+            actionHint.setText("");
             return;
         }
         detail.setText("预约 #" + item.id() + " · " + item.statusText() + "\n"
