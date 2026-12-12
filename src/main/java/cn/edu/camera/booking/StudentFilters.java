@@ -24,7 +24,10 @@ public final class StudentFilters {
 
     public static List<EquipmentOption> catalog(List<EquipmentOption> source, String category,
                                                String model, String keyword) {
-        return source.stream().filter(e -> category == null || Objects.equals(category, e.category()))
+        return catalog(source, category, null, model, keyword);
+    }
+    public static List<EquipmentOption> catalog(List<EquipmentOption> source, String category, String brand, String model, String keyword) {
+        return source.stream().filter(e -> brand == null || Objects.equals(brand, e.brandLabel())).filter(e -> category == null || Objects.equals(category, e.category()))
                 .filter(e -> model == null || Objects.equals(model, e.model()))
                 .filter(e -> contains(e.assetCode() + " " + e.name() + " " + e.model(), keyword)).toList();
     }

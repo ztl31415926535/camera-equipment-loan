@@ -5,7 +5,7 @@
             fitToWidth="true" hbarPolicy="NEVER" styleClass="student-page" stylesheets="@../styles/student.css">
   <content><VBox spacing="16" styleClass="student-content">
     <VBox spacing="6"><Label text="我的预约" styleClass="student-title"/>
-      <Label text="跟进申请、确认换机，或回顾以前的借用记录。" styleClass="student-muted"/>
+
     </VBox>
     <Label fx:id="result" text="准备读取个人预约…" wrapText="true" maxWidth="1.7976931348623157E308" styleClass="student-notice"/>
     <VBox fx:id="controls" spacing="16">

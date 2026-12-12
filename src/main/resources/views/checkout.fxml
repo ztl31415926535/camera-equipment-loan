@@ -10,8 +10,7 @@
 
   <VBox styleClass="page-header">
     <Label text="审批与借还" styleClass="page-title"/>
-    <Label text="审批预约，登记领用和归还。"
-           styleClass="page-subtitle" wrapText="true"/>
+
   </VBox>
 
   <HBox spacing="12">

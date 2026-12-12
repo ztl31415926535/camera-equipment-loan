@@ -13,7 +13,7 @@ public final class TestDatabase implements AutoCloseable {
     public TestDatabase() throws Exception {
         try(var reader=Files.newBufferedReader(Path.of(System.getProperty("mysqlAdminConfig")))) {credentials.load(reader);}
         try(var c=connect(server+options)) {
-            for(String file:new String[]{"001_schema.sql","002_demo_data.sql","004_login_and_faults.sql", "005_reservation_group.sql"}) {
+            for(String file:new String[]{"001_schema.sql","002_demo_data.sql","004_login_and_faults.sql", "005_reservation_group.sql", "006_brand_and_catalog_copy.sql"}) {
                 String sql=Files.readString(Path.of("database",file)).replaceAll("(?m)^--.*$", "").replace("camera_loan",name);
                 for(String part:sql.split(";")) if(!part.isBlank()) try(var q=c.createStatement()){q.execute(part);}
             }

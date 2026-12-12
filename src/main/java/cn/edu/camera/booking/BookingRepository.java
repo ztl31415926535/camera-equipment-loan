@@ -23,11 +23,11 @@ public class BookingRepository {
     public List<EquipmentOption> availableEquipment(Connection connection) throws SQLException {
         var result = new ArrayList<EquipmentOption>();
         try (var query = connection.prepareStatement(
-                "SELECT id, asset_code, name, model_code, category, notes FROM equipment WHERE status='AVAILABLE' ORDER BY asset_code");
+                "SELECT id, asset_code, name, model_code, category, notes, brand FROM equipment WHERE status='AVAILABLE' ORDER BY asset_code");
              var rows = query.executeQuery()) {
             while (rows.next()) {
                 result.add(new EquipmentOption(rows.getLong(1), rows.getString(2),
-                        rows.getString(3), rows.getString(4), rows.getString(5), rows.getString(6)));
+                        rows.getString(3), rows.getString(4), rows.getString(5), rows.getString(6), rows.getString(7)));
             }
         }
         return result;

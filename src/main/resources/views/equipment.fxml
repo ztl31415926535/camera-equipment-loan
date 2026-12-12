@@ -13,7 +13,7 @@
   <padding><Insets top="22" right="26" bottom="22" left="26"/></padding>
   <VBox styleClass="page-header">
     <Label text="器材管理" styleClass="page-title"/>
-    <Label text="按编号、名称或型号查找器材。维修状态会影响相关预约，请在备注中写明原因。" wrapText="true" styleClass="page-subtitle"/>
+
   </VBox>
 
   <VBox spacing="12" styleClass="section-card">
@@ -31,7 +31,7 @@
       <Button fx:id="editButton" text="编辑选中" onAction="#editEquipment"/>
       <Button fx:id="deleteButton" text="删除选中" onAction="#deleteEquipment" styleClass="danger"/>
       <Region HBox.hgrow="ALWAYS"/>
-      <Label text="先选中表格中的器材，再进行编辑或删除" styleClass="muted"/>
+
     </HBox>
   </VBox>
 

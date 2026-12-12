@@ -7,8 +7,7 @@
   <padding><Insets top="22" right="26" bottom="22" left="26"/></padding>
   <VBox styleClass="page-header">
     <Label text="故障与换机" styleClass="page-title"/>
-    <Label text="登记故障并查看候选器材；替代器材由学生确认，已领用器材请先登记归还。"
-           wrapText="true" styleClass="page-subtitle"/>
+
   </VBox>
 
   <HBox spacing="12" styleClass="workflow-steps">

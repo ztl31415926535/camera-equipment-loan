@@ -41,7 +41,7 @@ public final class EquipmentService {
 
     /** 新增器材，返回数据库生成的主键；字段校验失败抛 IllegalArgumentException。 */
     public long create(String assetCode, String name, String category, String modelCode,
-                       EquipmentStatus status, String notes) throws SQLException {
+                       EquipmentStatus status, String notes, String... brands) throws SQLException {
         String code = requireText(assetCode, "器材编号", MAX_ASSET_CODE_LENGTH);
         String equipmentName = requireText(name, "名称", MAX_NAME_LENGTH);
         String equipmentCategory = requireText(category, "类别", MAX_CATEGORY_LENGTH);
@@ -50,12 +50,12 @@ public final class EquipmentService {
         EquipmentStatus equipmentStatus = requireStatus(status);
 
         return repository.insert(new Equipment(
-                0L, code, equipmentName, equipmentCategory, model, equipmentStatus, note, null));
+                0L, code, equipmentName, equipmentCategory, model, equipmentStatus, note, null, optionalText(brands.length == 0 ? "" : brands[0], "品牌", 64)));
     }
 
     /** 修改器材；id 必须来自列表中的真实记录。 */
     public void update(long id, String assetCode, String name, String category, String modelCode,
-                       EquipmentStatus status, String notes) throws SQLException {
+                       EquipmentStatus status, String notes, String... brands) throws SQLException {
         if (id <= 0) {
             throw new IllegalArgumentException("请先选择要修改的器材。");
         }
@@ -67,7 +67,7 @@ public final class EquipmentService {
         EquipmentStatus equipmentStatus = requireStatus(status);
 
         repository.update(new Equipment(
-                id, code, equipmentName, equipmentCategory, model, equipmentStatus, note, null));
+                id, code, equipmentName, equipmentCategory, model, equipmentStatus, note, null, brands.length == 0 ? null : optionalText(brands[0], "品牌", 64)));
     }
 
     /** 删除器材；已被预约或换机记录引用时由数据库拒绝，界面会给出提示。 */

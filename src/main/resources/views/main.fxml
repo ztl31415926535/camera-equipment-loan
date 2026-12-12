@@ -18,5 +18,5 @@
     </HBox>
   </VBox></top>
   <center><StackPane fx:id="content"/></center>
-  <bottom><Label text="学院器材服务 · 每次切换页面自动刷新最新记录" styleClass="footer"/></bottom>
+  <bottom><Label text="学院器材服务" styleClass="footer"/></bottom>
 </BorderPane>

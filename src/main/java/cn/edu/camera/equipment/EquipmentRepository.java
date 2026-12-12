@@ -30,7 +30,7 @@ public final class EquipmentRepository {
 
 
     private static final String SELECT_COLUMNS = """
-            SELECT id, asset_code, name, category, model_code, status, notes, created_at
+            SELECT id, asset_code, name, category, model_code, status, notes, created_at, brand
             FROM equipment
             """;
 
@@ -41,13 +41,13 @@ public final class EquipmentRepository {
     private static final String ORDER_BY = " ORDER BY asset_code ASC, id ASC";
 
     private static final String INSERT_SQL = """
-            INSERT INTO equipment (asset_code, name, category, model_code, status, notes)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO equipment (asset_code, name, category, model_code, status, notes, brand)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
             """;
 
     private static final String UPDATE_SQL = """
             UPDATE equipment
-            SET asset_code = ?, name = ?, category = ?, model_code = ?, status = ?, notes = ?
+            SET asset_code = ?, name = ?, category = ?, model_code = ?, status = ?, notes = ?, brand = COALESCE(?, brand)
             WHERE id = ?
             """;
 
@@ -135,7 +135,7 @@ public final class EquipmentRepository {
                     }
                 }
                 try(var q=c.prepareStatement(UPDATE_SQL)) {
-                    bindEditableFields(q,equipment);q.setLong(7,equipment.id());q.executeUpdate();
+                    bindEditableFields(q,equipment);q.setLong(8,equipment.id());q.executeUpdate();
                 }
                 c.commit();
             } catch(SQLException|RuntimeException e) { c.rollback();throw e; }
@@ -161,6 +161,7 @@ public final class EquipmentRepository {
         statement.setString(4, equipment.modelCode());
         statement.setString(5, equipment.status().name());
         statement.setString(6, equipment.notes());
+        statement.setString(7, equipment.brand());
     }
 
     private static Equipment mapRow(ResultSet result) throws SQLException {
@@ -172,7 +173,7 @@ public final class EquipmentRepository {
                 result.getString("model_code"),
                 EquipmentStatus.valueOf(result.getString("status").trim().toUpperCase(Locale.ROOT)),
                 result.getString("notes"),
-                result.getTimestamp("created_at").toLocalDateTime());
+                result.getTimestamp("created_at").toLocalDateTime(), result.getString("brand"));
     }
 
     /** 将用户输入转成 LIKE 模式，转义 %、_ 和反斜杠，避免把输入当通配符。 */

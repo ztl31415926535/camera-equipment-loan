@@ -56,9 +56,10 @@ final class EquipmentEditorDialog {
         TextField assetCodeField = new TextField(editing ? equipment.assetCode() : "");
         assetCodeField.setPromptText("例如 CAM-03");
         TextField nameField = new TextField(editing ? equipment.name() : "");
-        nameField.setPromptText("例如 示例相机三");
+        nameField.setPromptText("器材名称");
+        TextField brandField = new TextField(editing ? equipment.brand() : "");
         TextField modelCodeField = new TextField(editing ? equipment.modelCode() : "");
-        modelCodeField.setPromptText("例如 DEMO-CAMERA");
+        modelCodeField.setPromptText("设备型号");
 
         ComboBox<CategoryOption> categoryBox = new ComboBox<>();
         List<CategoryOption> categories = new ArrayList<>();
@@ -119,6 +120,7 @@ final class EquipmentEditorDialog {
         grid.addRow(row++, new Label("类别 *"), categoryBox);
         grid.addRow(row++, new Label("型号 *"), modelCodeField);
         grid.addRow(row++, new Label("状态 *"), statusBox);
+        grid.add(new Label("品牌"), 0, row); grid.add(brandField, 1, row++);
         Label notesLabel = new Label("备注");
         grid.add(notesLabel, 0, row);
         grid.add(notesArea, 1, row++);
@@ -139,7 +141,7 @@ final class EquipmentEditorDialog {
                     categoryBox.getValue() == null ? "" : categoryBox.getValue().code(),
                     modelCodeField.getText(),
                     statusBox.getValue() == null ? null : statusBox.getValue().status(),
-                    notesArea.getText());
+                    notesArea.getText(), brandField.getText());
         });
 
         Button saveButton = (Button) dialog.getDialogPane().lookupButton(saveType);
@@ -147,7 +149,7 @@ final class EquipmentEditorDialog {
             String error = validate(
                     assetCodeField.getText(), nameField.getText(),
                     categoryBox.getValue(), modelCodeField.getText(),
-                    statusBox.getValue(), notesArea.getText());
+                    statusBox.getValue(), notesArea.getText(), brandField.getText());
             if (error != null) {
                 errorLabel.setText(error);
                 event.consume();
@@ -160,7 +162,7 @@ final class EquipmentEditorDialog {
 
     /** 返回第一个错误提示；全部合法时返回 null。 */
     private static String validate(String assetCode, String name, CategoryOption category,
-                                   String modelCode, StatusOption status, String notes) {
+                                   String modelCode, StatusOption status, String notes, String brand) {
         try {
             EquipmentService.requireText(assetCode, "器材编号", EquipmentService.MAX_ASSET_CODE_LENGTH);
             EquipmentService.requireText(name, "名称", EquipmentService.MAX_NAME_LENGTH);
@@ -171,6 +173,7 @@ final class EquipmentEditorDialog {
             if (status == null) {
                 return "请选择状态。";
             }
+            EquipmentService.optionalText(brand, "品牌", 64);
             EquipmentService.optionalText(notes, "备注", EquipmentService.MAX_NOTES_LENGTH);
             return null;
         } catch (IllegalArgumentException exception) {
@@ -180,7 +183,7 @@ final class EquipmentEditorDialog {
 
     /** 对话框提交的表单数据，字段仍可能带首尾空白，由 Service 统一清洗。 */
     record EquipmentFormData(String assetCode, String name, String category,
-                             String modelCode, EquipmentStatus status, String notes) {
+                             String modelCode, EquipmentStatus status, String notes, String brand) {
     }
 
     private record CategoryOption(String code, String label) {

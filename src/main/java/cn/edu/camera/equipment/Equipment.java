@@ -16,8 +16,9 @@ public record Equipment(
         String modelCode,
         EquipmentStatus status,
         String notes,
-        LocalDateTime createdAt) {
+        LocalDateTime createdAt, String brand) {
 
+    public Equipment(long id,String assetCode,String name,String category,String modelCode,EquipmentStatus status,String notes,LocalDateTime createdAt) { this(id,assetCode,name,category,modelCode,status,notes,createdAt,""); }
     public Equipment {
         Objects.requireNonNull(assetCode, "assetCode");
         Objects.requireNonNull(name, "name");

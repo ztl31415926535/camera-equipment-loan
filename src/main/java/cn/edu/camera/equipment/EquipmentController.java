@@ -205,7 +205,7 @@ public class EquipmentController {
         EquipmentEditorDialog.showForCreate(ownerWindow()).ifPresent(data ->
                 runMutation("新增成功：", () -> service.create(
                         data.assetCode(), data.name(), data.category(), data.modelCode(),
-                        data.status(), data.notes())));
+                        data.status(), data.notes(), data.brand())));
     }
 
     @FXML
@@ -217,7 +217,7 @@ public class EquipmentController {
         EquipmentEditorDialog.showForEdit(ownerWindow(), selected).ifPresent(data ->
                 runMutation("修改成功：", () -> {
                     service.update(selected.id(), data.assetCode(), data.name(), data.category(),
-                            data.modelCode(), data.status(), data.notes());
+                            data.modelCode(), data.status(), data.notes(), data.brand());
                     return selected.id();
                 }));
     }

@@ -8,7 +8,7 @@
   <HBox alignment="CENTER_LEFT" spacing="12" styleClass="page-header">
     <VBox spacing="2">
       <Label text="数据统计" styleClass="page-title"/>
-      <Label text="器材占比、热门榜和故障统计。" styleClass="page-subtitle"/>
+
     </VBox>
     <Region HBox.hgrow="ALWAYS"/>
     <HBox spacing="0" styleClass="segmented">

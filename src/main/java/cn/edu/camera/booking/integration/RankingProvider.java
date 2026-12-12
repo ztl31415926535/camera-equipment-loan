@@ -24,10 +24,10 @@ public final class RankingProvider implements StudentFeatureProvider {
         }
         private void reload(){
             int request=++version; boolean last30=recent.isSelected();
-            message.setText("正在加载实际借用排行…");
+            message.setText("加载中…");
             BackgroundTasks.run("student-ranking",()->new StatisticsService().load(last30).topEquipment(),rows->{
                 if(closed || request!=version)return;
-                ranking.setItems(rows);message.setText("按实际领用次数排序，点击器材可定位到预约列表。");
+                ranking.setItems(rows);message.setText("");
             },error->{if(!closed && request==version)message.setText("榜单加载失败，请刷新重试。");});
         }
         public Node view(){return view;}
