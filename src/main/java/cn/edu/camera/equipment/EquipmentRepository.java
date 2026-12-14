@@ -10,6 +10,7 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * equipment 表的 SQL 读写。界面状态与业务校验放在 Service/Controller。
@@ -97,11 +98,32 @@ public final class EquipmentRepository {
         return find(null, null);
     }
 
-    /** 新增器材，返回数据库生成的主键。 */
+    /** 新增器材（不写参数），返回数据库生成的主键。 */
     public long insert(Equipment equipment) throws SQLException {
-        try (Connection connection = open();
-             PreparedStatement statement = connection.prepareStatement(
-                     INSERT_SQL, Statement.RETURN_GENERATED_KEYS)) {
+        return insertWithSpecs(equipment, null);
+    }
+
+    /** 新增器材并写入参数；specs 为 null 时只写器材本身。 */
+    public long insertWithSpecs(Equipment equipment, Map<String, String> specs) throws SQLException {
+        try (Connection connection = open()) {
+            connection.setAutoCommit(false);
+            try {
+                long id = insert(connection, equipment);
+                if (specs != null) {
+                    EquipmentSpecRepository.replace(connection, id, specs);
+                }
+                connection.commit();
+                return id;
+            } catch (SQLException | RuntimeException exception) {
+                connection.rollback();
+                throw exception;
+            }
+        }
+    }
+
+    private static long insert(Connection connection, Equipment equipment) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                INSERT_SQL, Statement.RETURN_GENERATED_KEYS)) {
             bindEditableFields(statement, equipment);
             statement.executeUpdate();
             try (ResultSet keys = statement.getGeneratedKeys()) {
@@ -115,6 +137,11 @@ public final class EquipmentRepository {
 
     /** 按主键修改器材；记录不存在时抛出 SQLException，避免界面误报成功。 */
     public void update(Equipment equipment) throws SQLException {
+        updateWithSpecs(equipment, null);
+    }
+
+    /** 修改器材；specs 为 null 时保留现有参数，非 null 时整体替换。 */
+    public void updateWithSpecs(Equipment equipment, Map<String, String> specs) throws SQLException {
         try(Connection c=open()) {
             c.setAutoCommit(false);
             try {
@@ -137,8 +164,37 @@ public final class EquipmentRepository {
                 try(var q=c.prepareStatement(UPDATE_SQL)) {
                     bindEditableFields(q,equipment);q.setLong(8,equipment.id());q.executeUpdate();
                 }
+                if (specs != null) {
+                    EquipmentSpecRepository.replace(c, equipment.id(), specs);
+                }
                 c.commit();
             } catch(SQLException|RuntimeException e) { c.rollback();throw e; }
+        }
+    }
+
+    /**
+     * CSV 导入：整批放在一个事务里，任何一行失败都会整体回滚，避免“导入一半”的中间状态。
+     * 调用前由 Service 去重并校验，因此这里遇到重复编号会直接抛出 1062。
+     */
+    public int importAll(List<Equipment> items, Map<String, Map<String, String>> specsByAssetCode)
+            throws SQLException {
+        if (items.isEmpty()) {
+            return 0;
+        }
+        try (Connection connection = open()) {
+            connection.setAutoCommit(false);
+            try {
+                for (Equipment equipment : items) {
+                    long id = insert(connection, equipment);
+                    EquipmentSpecRepository.replace(connection, id,
+                            specsByAssetCode.getOrDefault(equipment.assetCode(), Map.of()));
+                }
+                connection.commit();
+                return items.size();
+            } catch (SQLException | RuntimeException exception) {
+                connection.rollback();
+                throw exception;
+            }
         }
     }
 

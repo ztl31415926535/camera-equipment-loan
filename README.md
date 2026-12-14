@@ -21,7 +21,7 @@
 
 1. 安装 JDK 21 和 MySQL 8.0.16 或以上版本，在 IDEA 中将项目 SDK、Maven Runner JRE 设为 JDK 21。
 2. 用 IDEA 打开本仓库根目录，加载 Maven 项目。
-3. 启动本机 MySQL。在 Workbench 中，空库依次执行 `database/001_schema.sql`、`002_demo_data.sql`、`004_login_and_faults.sql`。已有旧库只执行 004，不要重跑 001。
+3. 启动本机 MySQL。在 Workbench 中，空库依次执行 `database/001_schema.sql`、`002_demo_data.sql`、`004_login_and_faults.sql`、`005_reservation_group.sql`、`006_brand_and_catalog_copy.sql`、`007_equipment_catalog.sql`。已有旧库按顺序补 004~007，不要重跑 001。007 会补充约 200 件器材及分类参数，说明见 [器材数据与参数说明](docs/器材数据与参数说明.md)。
 4. 复制 `config/db.example.properties` 为 `config/db.properties`，填写自己的数据库账号密码。运行账号需要五张业务表的 SELECT、INSERT、UPDATE 权限，以及 equipment 表的 DELETE 权限；建表升级请使用数据库管理员账号。
 5. 在 IDEA 右侧 Maven 面板双击 `Plugins → javafx → javafx:run`，或双击根目录 `run-app.cmd`。也可以在项目终端运行下面命令。
 

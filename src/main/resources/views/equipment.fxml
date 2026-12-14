@@ -5,8 +5,13 @@
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.FlowPane?>
+<?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.geometry.Insets?>
 <VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="cn.edu.camera.equipment.EquipmentController" spacing="14" styleClass="page">
@@ -18,43 +23,95 @@
 
   <VBox spacing="12" styleClass="section-card">
     <HBox styleClass="toolbar">
-      <Label text="关键词" styleClass="field-label"/>
-      <TextField fx:id="keywordField" promptText="编号 / 名称 / 型号 / 类别 / 备注" prefWidth="300" onAction="#reload" HBox.hgrow="ALWAYS"/>
-      <Label text="状态" styleClass="field-label"/>
-      <ComboBox fx:id="statusFilter" prefWidth="130"/>
-      <Button text="查询" onAction="#reload" styleClass="primary"/>
-      <Button fx:id="refreshButton" text="刷新" onAction="#reload" styleClass="ghost"/>
+      <ComboBox fx:id="categoryFilter" prefWidth="145"/>
+      <ComboBox fx:id="brandFilter" prefWidth="150"/>
+      <ComboBox fx:id="modelFilter" prefWidth="200"/>
+      <TextField fx:id="keywordField" promptText="搜索器材" onAction="#reload" HBox.hgrow="ALWAYS"/>
       <Button text="重置" onAction="#resetFilters" styleClass="ghost"/>
+      <Button fx:id="refreshButton" text="刷新" onAction="#reload" styleClass="ghost"/>
+      <Button text="查询" onAction="#reload" styleClass="primary"/>
+      <Button fx:id="chartButton" text="统计图表" onAction="#showStatistics" styleClass="ghost">
+        <tooltip>
+          <Tooltip text="按当前筛选结果查看类别、状态分布饼图"/>
+        </tooltip>
+      </Button>
     </HBox>
-    <HBox styleClass="action-bar">
-      <Button fx:id="addButton" text="新增器材" onAction="#createEquipment" styleClass="primary"/>
-      <Button fx:id="editButton" text="编辑选中" onAction="#editEquipment"/>
-      <Button fx:id="deleteButton" text="删除选中" onAction="#deleteEquipment" styleClass="danger"/>
-      <Region HBox.hgrow="ALWAYS"/>
-
+    <HBox fx:id="specFilterRow" alignment="CENTER_LEFT" spacing="10" visible="false" managed="false">
+      <Label text="参数筛选" styleClass="muted" minWidth="64"/>
+      <FlowPane fx:id="specFilterPane" hgap="9" vgap="7" HBox.hgrow="ALWAYS"/>
     </HBox>
   </VBox>
 
   <VBox spacing="10" styleClass="data-card" VBox.vgrow="ALWAYS">
-    <HBox alignment="CENTER_LEFT">
+    <HBox alignment="CENTER_LEFT" spacing="10">
       <Label text="器材列表" styleClass="section-title"/>
-      <Region HBox.hgrow="ALWAYS"/>
+      <Button fx:id="addButton" text="新增器材" onAction="#createEquipment" styleClass="primary"/>
+      <Label text="双击行可查看 / 编辑 / 删除" styleClass="muted"/>
+      <StackPane HBox.hgrow="ALWAYS" alignment="CENTER">
+        <StackPane fx:id="messageBox" visible="false" managed="false" alignment="CENTER"
+                   maxWidth="420" minWidth="0" styleClass="header-message">
+          <Label fx:id="messageLabel" text="" maxWidth="360" minWidth="0"
+                 textOverrun="ELLIPSIS" StackPane.alignment="CENTER_LEFT"
+                 styleClass="header-message-text"/>
+          <Button text="×" onAction="#dismissMessage" focusTraversable="false"
+                  StackPane.alignment="TOP_RIGHT" styleClass="message-close">
+            <tooltip>
+              <Tooltip text="关闭提示"/>
+            </tooltip>
+          </Button>
+        </StackPane>
+      </StackPane>
       <Label fx:id="summaryLabel" text="正在统计…" styleClass="summary-chip"/>
     </HBox>
-    <TableView fx:id="equipmentTable" VBox.vgrow="ALWAYS">
+    <TableView fx:id="equipmentTable" styleClass="compact-table" fixedCellSize="34">
       <placeholder>
         <Label text="正在从数据库读取器材列表…"/>
       </placeholder>
       <columns>
-        <TableColumn fx:id="assetCodeColumn" text="器材编号" prefWidth="110"/>
-        <TableColumn fx:id="nameColumn" text="名称" prefWidth="150"/>
-        <TableColumn fx:id="categoryColumn" text="类别" prefWidth="90"/>
-        <TableColumn fx:id="modelCodeColumn" text="型号" prefWidth="140"/>
-        <TableColumn fx:id="statusColumn" text="状态" prefWidth="80"/>
-        <TableColumn fx:id="notesColumn" text="备注" prefWidth="260"/>
-        <TableColumn fx:id="createdAtColumn" text="入库时间" prefWidth="130"/>
+        <TableColumn fx:id="nameColumn" text="器材" prefWidth="320"/>
+        <TableColumn fx:id="categoryColumn" text="类别" prefWidth="160"/>
+        <TableColumn fx:id="brandColumn" text="品牌" prefWidth="220"/>
+        <TableColumn fx:id="modelCodeColumn" text="型号" prefWidth="330"/>
       </columns>
     </TableView>
-    <Label fx:id="messageLabel" wrapText="true" text="正在读取数据库…" styleClass="status-strip" maxWidth="Infinity"/>
+    <Region VBox.vgrow="ALWAYS" minHeight="0"/>
+    <GridPane hgap="12">
+      <columnConstraints>
+        <ColumnConstraints percentWidth="50"/>
+        <ColumnConstraints percentWidth="50"/>
+      </columnConstraints>
+      <HBox alignment="CENTER_LEFT" spacing="6" GridPane.columnIndex="0">
+        <HBox alignment="CENTER_LEFT" spacing="6">
+          <Button fx:id="prevPageButton" text="上一页" onAction="#previousPage" styleClass="ghost"
+                  minWidth="80" prefWidth="80">
+            <tooltip>
+              <Tooltip text="上一页"/>
+            </tooltip>
+          </Button>
+          <TextField fx:id="pageField" promptText="页码" prefWidth="58" alignment="CENTER"
+                     onAction="#goToPage">
+            <tooltip>
+              <Tooltip text="输入页码后按回车跳转"/>
+            </tooltip>
+          </TextField>
+          <Label fx:id="pageTotalLabel" text="共 0 页" styleClass="muted"/>
+          <Button fx:id="nextPageButton" text="下一页" onAction="#nextPage" styleClass="ghost"
+                  minWidth="80" prefWidth="80">
+            <tooltip>
+              <Tooltip text="下一页"/>
+            </tooltip>
+          </Button>
+        </HBox>
+      </HBox>
+      <HBox alignment="CENTER_RIGHT" spacing="9" GridPane.columnIndex="1">
+        <Button fx:id="importButton" text="导入 CSV" onAction="#importCsv" styleClass="ghost"/>
+        <Button fx:id="exportButton" text="导出 CSV" onAction="#exportCsv" styleClass="ghost"/>
+        <Button fx:id="templateButton" text="下载模板" onAction="#downloadTemplate" styleClass="ghost">
+          <tooltip>
+            <Tooltip text="下载只含表头的 CSV 模板，填好后用“导入 CSV”导入。"/>
+          </tooltip>
+        </Button>
+      </HBox>
+    </GridPane>
   </VBox>
 </VBox>

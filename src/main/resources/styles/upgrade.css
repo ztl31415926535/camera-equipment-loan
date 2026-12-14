@@ -113,6 +113,7 @@ button.primary:disabled { -fx-opacity: 0.55; }
 
 /* ---------- 统计页 ---------- */
 .chart-pie { -fx-clockwise: true; }
+.pie-chart { -fx-background-color: #ffffff; }
 .chart-pie-label { -fx-fill: #173653; -fx-font-size: 11px; }
 .chart-legend { -fx-background-color: transparent; }
 .chart-legend-item { -fx-text-fill: #173653; }
