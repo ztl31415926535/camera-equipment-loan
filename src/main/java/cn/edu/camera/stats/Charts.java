@@ -35,7 +35,7 @@ public final class Charts {
 
     public static BarChart<String, Number> equipmentBar(List<StatisticsService.EquipmentRank> ranks) {
         CategoryAxis x = new CategoryAxis();
-        x.setLabel("器材编号");
+        x.setLabel("器材型号");
         NumberAxis y = new NumberAxis();
         y.setLabel("借用次数");
         BarChart<String, Number> chart = new BarChart<>(x, y);
@@ -46,7 +46,7 @@ public final class Charts {
         chart.getStyleClass().add("card");
         XYChart.Series<String, Number> series = new XYChart.Series<>();
         for (StatisticsService.EquipmentRank rank : ranks) {
-            series.getData().add(new XYChart.Data<>(rank.assetCode(), rank.count()));
+            series.getData().add(new XYChart.Data<>(rank.model(), rank.count()));
         }
         chart.getData().add(series);
         return chart;

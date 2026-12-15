@@ -17,9 +17,9 @@ public class MyBookingsController extends StudentPageController {
     @FXML private ComboBox<ReservationStatus> status;
     @FXML private TextField keyword;
     @FXML private TableView<BookingRecord> bookings;
-    @FXML private TableColumn<BookingRecord, String> idColumn, equipmentColumn, startColumn, endColumn, purposeColumn, statusColumn;
+    @FXML private TableColumn<BookingRecord, String> idColumn, equipmentColumn, startColumn, endColumn, returnedColumn, statusColumn;
     @FXML private Button cancelButton, replacementButton;
-    @FXML private Label recordCount, detail, reviewDetail, returnDetail, actionHint;
+    @FXML private Label recordCount, detail, reviewDetail, actionHint;
     private final ReplacementService replacements = new ReplacementService(user.username());
     private List<BookingRecord> records = List.of();
     private boolean filtering;
@@ -36,10 +36,11 @@ public class MyBookingsController extends StudentPageController {
         status.valueProperty().addListener((o, old, value) -> { if (!filtering) filter(); });
         keyword.textProperty().addListener((o, old, value) -> filter());
         idColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper("#" + c.getValue().id()));
-        equipmentColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().equipmentName() + " · " + c.getValue().assetCode()));
+        equipmentColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().equipmentName()));
         startColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().start().format(DISPLAY)));
         endColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().end().format(DISPLAY)));
-        purposeColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().purpose()));
+        returnedColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().returnedLabel()));
+        bookings.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         statusColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().statusText()));
         bookings.setPlaceholder(new Label("暂无预约"));
         bookings.getSelectionModel().selectedItemProperty().addListener((o, old, item) -> updateSelection());
@@ -141,21 +142,21 @@ public class MyBookingsController extends StudentPageController {
         if (item == null) {
             detail.setText("预约详情");
             reviewDetail.setText("审批意见：—");
-            returnDetail.setText("归还验收：—");
+
             actionHint.setText("");
             return;
         }
-        detail.setText("预约 #" + item.id() + " · " + item.statusText() + "\n"
+        detail.setText("预约 #" + item.id() + " · " + item.statusText() + " · " + item.equipmentName() + " · " + item.assetCode() + "\n"
                 + item.start().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + " → "
                 + item.end().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + "\n借用用途：" + item.purpose());
         reviewDetail.setText("审批意见：" + note(item.reviewNote()));
-        returnDetail.setText("归还验收：" + note(item.returnNote()));
+
         actionHint.setText(switch (item.status()) {
             case PENDING -> "申请已提交，正在等待审批。如不再需要，可取消申请。";
             case APPROVED -> "申请已批准，请按约定时间联系管理员领用。";
             case CHECKED_OUT -> "器材已领用，请按时归还；如遇故障请联系管理员。";
             case REPLACEMENT_REQUIRED -> "原器材发生故障，请选择替代器材并确认；原借还时间保持不变。";
-            case RETURNED -> "借还已完成，可在此查看归还验收。";
+            case RETURNED -> "借还已完成。";
             case REJECTED -> "申请未通过，请查看审批意见后调整借用安排。";
             case CANCELLED -> "申请已取消，记录保留供查询。";
         });

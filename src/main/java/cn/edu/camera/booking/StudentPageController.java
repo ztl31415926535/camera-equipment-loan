@@ -53,6 +53,10 @@ public abstract class StudentPageController implements AutoCloseable {
     }
 
     protected void message(String text, boolean error) {
+        showNotice(result, text, error);
+    }
+
+    protected static void showNotice(Label result, String text, boolean error) {
         result.setText(text);
         result.setVisible(text != null && !text.isBlank()); result.setManaged(result.isVisible());
         result.getStyleClass().remove("student-error");

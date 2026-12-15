@@ -19,13 +19,25 @@ public final class RankingProvider implements StudentFeatureProvider {
         private int version;
         RankingFeature(Context context){
             view.getStylesheets().add(getClass().getResource("/styles/upgrade.css").toExternalForm());
-            ranking.selectedRowProperty().addListener((o,a,b)->{if(!closed && b!=null)context.selectEquipment().accept(b.equipment().equipmentId());});
+            message.visibleProperty().bind(message.textProperty().isNotEmpty());
+            message.managedProperty().bind(message.visibleProperty());
+            ranking.onActivate(id -> {
+                if (closed) return;
+                if (id == 0) { message.setText("该型号暂无可借器材。"); return; }
+                message.setText("");
+                context.selectEquipment().accept(id);
+            });
             refresh.setOnAction(e->reload()); recent.setOnAction(e->reload()); reload();
         }
         private void reload(){
             int request=++version; boolean last30=recent.isSelected();
             message.setText("加载中…");
-            BackgroundTasks.run("student-ranking",()->new StatisticsService().load(last30).topEquipment(),rows->{
+            BackgroundTasks.run("student-ranking",() -> {
+                try (var connection = cn.edu.camera.common.Database.openConnection()) {
+                    return new StatisticsService().topEquipment(connection,
+                            last30 ? java.time.LocalDateTime.now().minusDays(30) : null);
+                }
+            },rows->{
                 if(closed || request!=version)return;
                 ranking.setItems(rows);message.setText("");
             },error->{if(!closed && request==version)message.setText("榜单加载失败，请刷新重试。");});

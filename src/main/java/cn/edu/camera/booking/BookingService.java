@@ -42,6 +42,14 @@ public class BookingService {
         }
     }
 
+    public record MaintenanceNotice(long reservationId, String name, java.time.LocalDateTime start) {}
+
+    public List<MaintenanceNotice> pendingMaintenance() throws SQLException {
+        try (var connection = connections.open()) {
+            return repository.pendingMaintenance(connection, repository.studentId(connection, username));
+        }
+    }
+
     public List<BookingRecord> loadMyBookings() throws SQLException {
         try (var connection = connections.open()) {
             return repository.myBookings(connection, repository.studentId(connection, username));

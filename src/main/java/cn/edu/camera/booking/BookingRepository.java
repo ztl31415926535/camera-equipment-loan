@@ -33,6 +33,23 @@ public class BookingRepository {
         return result;
     }
 
+    public List<BookingService.MaintenanceNotice> pendingMaintenance(Connection connection, long studentId)
+            throws SQLException {
+        var result = new ArrayList<BookingService.MaintenanceNotice>();
+        try (var query = connection.prepareStatement("""
+                SELECT r.id, e.name, r.start_at FROM reservation r JOIN equipment e ON e.id=r.equipment_id
+                WHERE r.student_id=? AND r.status='PENDING' AND e.status='MAINTENANCE'
+                  AND r.end_at > CURRENT_TIMESTAMP ORDER BY r.start_at, r.id
+                """)) {
+            query.setLong(1, studentId);
+            try (var rows = query.executeQuery()) {
+                while (rows.next()) result.add(new BookingService.MaintenanceNotice(
+                        rows.getLong(1), rows.getString(2), rows.getTimestamp(3).toLocalDateTime()));
+            }
+        }
+        return result;
+    }
+
     public List<BookingRecord> myBookings(Connection connection, long studentId) throws SQLException {
         var result = new ArrayList<BookingRecord>();
         try (var query = connection.prepareStatement("""

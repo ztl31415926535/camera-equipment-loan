@@ -6,6 +6,14 @@ import cn.edu.camera.model.ReservationStatus;
 public record BookingRecord(long id, String assetCode, String equipmentName,
                             LocalDateTime start, LocalDateTime end,
                             String purpose, ReservationStatus status, String reviewNote, String returnNote) {
+    public String returnedLabel() {
+        return switch (status) {
+            case RETURNED -> "是";
+            case CHECKED_OUT -> "否";
+            default -> "—";
+        };
+    }
+
     public String statusText() {
         return switch (status) {
             case PENDING -> "待审批";

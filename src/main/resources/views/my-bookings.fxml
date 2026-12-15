@@ -21,17 +21,17 @@
         <TableView fx:id="bookings" prefHeight="260" minHeight="220">
           <columns>
             <TableColumn fx:id="idColumn" text="编号" prefWidth="65"/>
-            <TableColumn fx:id="equipmentColumn" text="器材" prefWidth="270"/>
-            <TableColumn fx:id="startColumn" text="借出" prefWidth="120"/>
-            <TableColumn fx:id="endColumn" text="归还" prefWidth="120"/>
-            <TableColumn fx:id="purposeColumn" text="用途" prefWidth="280"/>
-            <TableColumn fx:id="statusColumn" text="状态" prefWidth="95"/>
+            <TableColumn fx:id="equipmentColumn" text="器材" prefWidth="350"/>
+            <TableColumn fx:id="startColumn" text="计划借出" prefWidth="155" minWidth="128"/>
+            <TableColumn fx:id="endColumn" text="计划归还" prefWidth="155" minWidth="128"/>
+            <TableColumn fx:id="returnedColumn" text="是否归还" prefWidth="115" minWidth="100"/>
+            <TableColumn fx:id="statusColumn" text="状态" prefWidth="110" minWidth="90"/>
           </columns>
         </TableView>
       </VBox>
       <VBox spacing="10" styleClass="student-card">
         <Label fx:id="detail" wrapText="true" styleClass="student-section"/>
-        <Label fx:id="reviewDetail" wrapText="true"/><Label fx:id="returnDetail" wrapText="true"/>
+        <Label fx:id="reviewDetail" wrapText="true"/>
         <Label fx:id="actionHint" wrapText="true" styleClass="student-muted"/>
         <HBox spacing="10">
           <Button fx:id="replacementButton" text="选择替代器材" onAction="#replaceEquipment" styleClass="student-primary"/>

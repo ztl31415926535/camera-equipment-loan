@@ -20,6 +20,38 @@ class SystemIntegrationTest {
     private ReplacementService replacement(TestDatabase db,String name) {return new ReplacementService(name,db::open,new ReplacementRepository());}
     private EquipmentService equipment(TestDatabase db,String name) {return new EquipmentService(new EquipmentRepository(name,db::open));}
 
+    @Test void maintenanceAlertsAndModelRanking() throws Exception {
+        try (var db = new TestDatabase()) {
+            var student = new BookingService("student_demo", db::open);
+            db.execute("INSERT INTO app_user(username,display_name,role) VALUES('other','其他学生','STUDENT')");
+            var other = new BookingService("other", db::open);
+            var items = student.loadCatalog();
+            long a = items.get(0).id(), b = items.get(1).id();
+            db.execute("UPDATE equipment SET name='同款相机' WHERE id IN (" + a + "," + b + ")");
+            var admin = checkout(db);
+            for (long camera : new long[]{a, b, a}) {
+                long loan = student.submit(camera, slot(2), "外拍");
+                admin.approve(loan, null);
+                admin.checkOut(loan);
+                admin.returnEquipment(loan, "完好");
+            }
+            long pending = student.submit(a, slot(4), "采访");
+            assertTrue(student.pendingMaintenance().isEmpty());
+            replacement(db,"admin_demo").reportFault(a, "镜头故障");
+            assertEquals(pending, student.pendingMaintenance().getFirst().reservationId());
+            assertTrue(other.pendingMaintenance().isEmpty());
+            assertEquals("PENDING", db.value("SELECT status FROM reservation WHERE id="+pending));
+            student.cancel(pending);
+            assertTrue(student.pendingMaintenance().isEmpty());
+            try (var connection = db.open()) {
+                var ranks = new cn.edu.camera.stats.StatisticsService().topEquipment(connection, null);
+                assertEquals(1, ranks.size());
+                assertEquals(3, ranks.getFirst().count());
+                assertEquals(b, ranks.getFirst().equipmentId());
+            }
+        }
+    }
+
     @Test void loginEquipmentBookingCheckoutAndReturn() throws Exception {
         try(var db=new TestDatabase()) {
             var auth=new AuthService(db::open);

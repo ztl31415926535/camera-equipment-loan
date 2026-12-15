@@ -2,6 +2,24 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <ScrollPane fx:id="bookingPage" xmlns:fx="http://javafx.com/fxml/1" fx:controller="cn.edu.camera.booking.BookingController" fitToWidth="true" hbarPolicy="NEVER" styleClass="student-page" stylesheets="@../styles/student.css">
+  <fx:define>
+      <VBox fx:id="bookingForm" spacing="10" styleClass="student-page, booking-form">
+        <HBox alignment="CENTER_LEFT" spacing="12">
+          <Label fx:id="selectedName" styleClass="student-section" wrapText="true" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+          <Button text="器材详情" onAction="#showDetails"/>
+        </HBox>
+        <VBox fx:id="calendarSlot" VBox.vgrow="ALWAYS"/>
+        <Label fx:id="timeSummary" text="未选择时段" styleClass="student-selected"/>
+        <HBox alignment="CENTER_LEFT"><Label text="用途"/><Region HBox.hgrow="ALWAYS"/><Label fx:id="purposeCount" text="0 / 500 字" styleClass="student-muted"/></HBox>
+        <TextArea fx:id="purpose" promptText="借用用途" prefRowCount="2" wrapText="true"/>
+        <Label fx:id="formResult" visible="false" managed="false" wrapText="true" maxWidth="Infinity" styleClass="student-notice"/>
+        <HBox spacing="10" alignment="CENTER_RIGHT">
+          <Button fx:id="cancelBooking" text="取消" onAction="#cancelBooking" cancelButton="true"/>
+          <Button fx:id="checkButton" text="检查时段" onAction="#checkTime"/>
+          <Button fx:id="submitButton" text="提交预约" onAction="#submit" styleClass="student-primary"/>
+        </HBox>
+      </VBox>
+  </fx:define>
   <content><VBox spacing="14" styleClass="student-content">
     <Label text="器材预约" styleClass="student-title"/>
     <Label fx:id="result" text="" wrapText="true" maxWidth="1.7976931348623157E308" styleClass="student-notice"/>
@@ -15,26 +33,15 @@
           <Button text="重置" onAction="#resetFilters"/>
           <Button fx:id="refreshButton" text="刷新" onAction="#refresh"/>
         </HBox>
-        <TableView fx:id="equipmentTable" prefHeight="190" minHeight="150">
+        <TableView fx:id="equipmentTable" prefHeight="400" minHeight="340">
           <columns>
-            <TableColumn fx:id="nameColumn" text="器材" prefWidth="320"/>
-            <TableColumn fx:id="categoryColumn" text="类别" prefWidth="160"/>
-            <TableColumn fx:id="brandColumn" text="品牌" prefWidth="220"/>
-            <TableColumn fx:id="modelColumn" text="型号" prefWidth="330"/>
+            <TableColumn fx:id="nameColumn" text="器材" prefWidth="400"/>
+            <TableColumn fx:id="categoryColumn" text="类别" prefWidth="125"/>
+            <TableColumn fx:id="brandColumn" text="品牌" prefWidth="155"/>
+            <TableColumn fx:id="modelColumn" text="型号" prefWidth="360"/>
           </columns>
         </TableView>
-        <HBox alignment="CENTER_LEFT"><Label fx:id="catalogCount" styleClass="student-muted"/><Region HBox.hgrow="ALWAYS"/><Button fx:id="detailButton" text="详情" onAction="#showDetails"/></HBox>
-      </VBox>
-      <VBox spacing="10" styleClass="student-card">
-        <Label fx:id="selectedName" text="未选择器材" styleClass="student-section"/>
-        <VBox fx:id="calendarSlot"/>
-        <Label fx:id="timeSummary" text="未选择时段" styleClass="student-selected"/>
-        <HBox alignment="CENTER_LEFT"><Label text="用途"/><Region HBox.hgrow="ALWAYS"/><Label fx:id="purposeCount" text="0 / 500 字" styleClass="student-muted"/></HBox>
-        <TextArea fx:id="purpose" promptText="借用用途" prefRowCount="2" wrapText="true"/>
-        <HBox spacing="10" alignment="CENTER_RIGHT">
-          <Button fx:id="checkButton" text="检查时段" onAction="#checkTime"/>
-          <Button fx:id="submitButton" text="提交预约" onAction="#submit" styleClass="student-primary"/>
-        </HBox>
+        <Label fx:id="catalogCount" styleClass="student-muted"/>
       </VBox>
       <VBox fx:id="rankingSlot" visible="false" managed="false"/>
       <VBox fx:id="kitSlot" visible="false" managed="false"/>

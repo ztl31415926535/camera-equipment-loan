@@ -49,7 +49,7 @@ public class StatisticsController {
         leaderboardHost.getChildren().add(leaderboard);
         leaderboard.selectedRowProperty().addListener((observer, previous, current) -> {
             if (current != null) {
-                feedback.setText(current.equipment().assetCode() + " · "
+                feedback.setText(current.equipment().model() + " · "
                         + current.equipment().name() + "，借用 " + current.equipment().count() + " 次");
             }
         });

@@ -12,7 +12,7 @@ import javafx.scene.layout.VBox;
 
 /**
  * 热门器材借阅榜：口径为实际领用次数（checked_out_at 非空），top10，
- * 同次数按资产编号升序；支持刷新与选中事件，供 2 号学生页直接嵌入。
+ * 同名同型号合并，按名称和型号排序；支持刷新与选中事件，供 2 号学生页直接嵌入。
  */
 public final class LeaderboardView extends VBox {
     public record Row(int rank, StatisticsService.EquipmentRank equipment) {}
@@ -34,15 +34,36 @@ public final class LeaderboardView extends VBox {
         rank.setCellValueFactory(c -> new ReadOnlyStringWrapper(Integer.toString(c.getValue().rank())));
         TableColumn<Row, String> equipment = new TableColumn<>("器材");
         equipment.setCellValueFactory(c -> new ReadOnlyStringWrapper(
-                c.getValue().equipment().assetCode() + " · " + c.getValue().equipment().name()));
+                c.getValue().equipment().name() + (c.getValue().equipment().equipmentId() == 0 ? "（暂无可借）" : "")));
         TableColumn<Row, String> category = new TableColumn<>("类别");
         category.setCellValueFactory(c -> new ReadOnlyStringWrapper(
-                c.getValue().equipment().category() == null ? "未分类" : c.getValue().equipment().category()));
+                cn.edu.camera.equipment.EquipmentService.categoryLabel(c.getValue().equipment().category())));
         TableColumn<Row, String> count = new TableColumn<>("借用次数");
         count.setCellValueFactory(c -> new ReadOnlyStringWrapper(
                 Long.toString(c.getValue().equipment().count())));
+        rank.setPrefWidth(95);
+        equipment.setPrefWidth(440);
+        category.setPrefWidth(150);
+        count.setPrefWidth(120);
         table.getColumns().addAll(rank, equipment, category, count);
         getChildren().addAll(title, empty, table);
+    }
+
+    /** Only the student page opens bookings. Repeated clicks on the same item also work. */
+    public void onActivate(java.util.function.LongConsumer action) {
+        table.setRowFactory(t -> {
+            var row = new javafx.scene.control.TableRow<Row>();
+            row.setOnMouseClicked(e -> {
+                if (!row.isEmpty() && e.getButton() == javafx.scene.input.MouseButton.PRIMARY)
+                    action.accept(row.getItem().equipment().equipmentId());
+            });
+            return row;
+        });
+        table.setOnKeyPressed(e -> {
+            var selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null && e.getCode() == javafx.scene.input.KeyCode.ENTER)
+                action.accept(selected.equipment().equipmentId());
+        });
     }
 
     public void setItems(List<StatisticsService.EquipmentRank> items) {

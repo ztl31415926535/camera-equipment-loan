@@ -1,5 +1,5 @@
 /* Member 2: scoped styles; administrator pages keep their shared theme. */
-.student-page { -fx-background: #f4f6fa; -fx-background-color: #f4f6fa; -fx-border-width: 0; }
+.student-page { -fx-background: white; -fx-background-color: white; -fx-border-width: 0; }
 .student-content { -fx-padding: 22 24 24 24; }
 .student-page .label { -fx-text-fill: #26374b; }
 .student-title { -fx-font-size: 23px; -fx-font-weight: bold; }
@@ -24,3 +24,8 @@
 .student-page .table-row-cell:selected .table-cell { -fx-text-fill: #163e7b; }
 .student-page .student-notice { -fx-background-color: #eaf0fa; -fx-background-radius: 8; -fx-padding: 12 16; -fx-text-fill: #2d4e7c; }
 .student-page .student-error { -fx-background-color: #fff0e7; -fx-text-fill: #8b401d; }
+
+.booking-form { -fx-padding: 16 20; -fx-background-color: white; }
+.booking-form .student-notice { -fx-padding: 6 10; }
+#equipmentTable .table-row-cell:filled { -fx-cursor: hand; }
+#equipmentTable .table-row-cell:filled:hover { -fx-background-color: #edf5fc; }

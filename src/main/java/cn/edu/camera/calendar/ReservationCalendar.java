@@ -51,6 +51,7 @@ public class ReservationCalendar extends VBox {
         grid.setVgap(2);
         scroll.setFitToWidth(true);
         scroll.setPrefHeight(360);
+        VBox.setVgrow(scroll, Priority.ALWAYS);
         scroll.setId("calendarScroll");
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.setStyle("-fx-background-color: transparent;");

@@ -23,6 +23,7 @@ public final class CalendarProvider implements StudentFeatureProvider {
         private boolean closed;
         private final ChangeListener<cn.edu.camera.booking.EquipmentOption> listener;
         CalendarFeature(Context context) {
+            VBox.setVgrow(calendar, javafx.scene.layout.Priority.ALWAYS);
             from.setId("calendarDate");
             message.visibleProperty().bind(message.textProperty().isNotEmpty()); message.managedProperty().bind(message.visibleProperty());
             this.context=context;

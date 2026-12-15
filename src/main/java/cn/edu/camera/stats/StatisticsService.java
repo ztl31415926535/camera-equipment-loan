@@ -13,17 +13,25 @@ import java.util.List;
 /** 管理统计页的只读查询：类别/状态占比、热门器材、故障概览。 */
 public final class StatisticsService {
     public static final int TOP = 10;
+    // Count actual loans per model, then choose one available physical asset for booking.
     private static final String TOP_EQUIPMENT = """
-            SELECT e.id, e.asset_code, e.name, e.category, COUNT(*) AS borrow_count
-            FROM reservation r JOIN equipment e ON e.id = r.equipment_id
-            WHERE r.checked_out_at IS NOT NULL""";
+            WITH totals AS (
+                SELECT e.name,e.model_code,e.category,e.brand,COUNT(*) AS borrow_count
+                FROM reservation r JOIN equipment e ON e.id=r.equipment_id
+                WHERE r.checked_out_at IS NOT NULL""";
     private static final String GROUP_ORDER = """
-             GROUP BY e.id, e.asset_code, e.name, e.category
-             ORDER BY borrow_count DESC, e.asset_code ASC LIMIT ?""";
+                 GROUP BY e.name,e.model_code,e.category,e.brand
+            )
+            SELECT t.name,t.model_code,t.category,t.borrow_count,
+                   MIN(CASE WHEN a.status='AVAILABLE' THEN a.id END) AS id
+            FROM totals t JOIN equipment a ON a.name=t.name AND a.model_code=t.model_code
+                AND a.category=t.category AND a.brand=t.brand
+            GROUP BY t.name,t.model_code,t.category,t.brand,t.borrow_count
+            ORDER BY t.borrow_count DESC,t.name,t.model_code,t.category,t.brand LIMIT ?""";
 
     public record CategorySlice(String label, long count) {}
     public record StatusSlice(EquipmentStatus status, long count) { public String label() { return status.label(); } }
-    public record EquipmentRank(long equipmentId, String assetCode, String name, String category, long count) {}
+    public record EquipmentRank(long equipmentId, String model, String name, String category, long count) {}
     public record Snapshot(List<CategorySlice> categories, List<StatusSlice> statuses,
                            List<EquipmentRank> topEquipment, long equipmentTotal, long borrowTotal,
                            long faultTotal, long maintenanceTotal) {
@@ -86,7 +94,7 @@ public final class StatisticsService {
         }
     }
 
-    private List<EquipmentRank> topEquipment(Connection connection, LocalDateTime since)
+    public List<EquipmentRank> topEquipment(Connection connection, LocalDateTime since)
             throws SQLException {
         String sql = TOP_EQUIPMENT + (since == null ? "" : " AND r.checked_out_at >= ?") + " " + GROUP_ORDER;
         List<EquipmentRank> rows = new ArrayList<>();
@@ -96,7 +104,7 @@ public final class StatisticsService {
             statement.setInt(index, TOP);
             try (ResultSet result = statement.executeQuery()) {
                 while (result.next()) {
-                    rows.add(new EquipmentRank(result.getLong("id"), result.getString("asset_code"),
+                    rows.add(new EquipmentRank(result.getLong("id"), result.getString("model_code"),
                             result.getString("name"), result.getString("category"),
                             result.getLong("borrow_count")));
                 }
