@@ -50,15 +50,15 @@ final class EquipmentRankingChart extends VBox {
         });
     }
 
-    void setItems(List<StatisticsService.EquipmentRank> ranks) {
-        if (items.equals(ranks)) return;
+    void setItems(List<StatisticsService.EquipmentRank> ranks, boolean replayEntrance) {
+        if (!replayEntrance && items.equals(ranks)) return;
         if (animation != null) {
             animation.stop();
             animation = null;
         }
         var previous = new HashMap<EquipmentKey, Double>();
-        widths.forEach((rank, width) -> previous.put(EquipmentKey.of(rank), width.get()));
-        boolean entrance = items.isEmpty();
+        boolean entrance = replayEntrance || items.isEmpty();
+        if (!entrance) widths.forEach((rank, width) -> previous.put(EquipmentKey.of(rank), width.get()));
         items = List.copyOf(ranks);
         rows.getChildren().clear();
         widths.clear();

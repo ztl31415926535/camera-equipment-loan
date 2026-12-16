@@ -47,7 +47,6 @@ final class AnimatedDonutChart extends HBox {
     private Transition entrance;
     private Timeline highlightMotion;
     private Segment hovered;
-    private Segment focused;
     private Segment highlighted;
     private double reveal;
     private boolean started;
@@ -114,7 +113,7 @@ final class AnimatedDonutChart extends HBox {
                     entrance.stop();
                     entrance = null;
                 }
-                hovered = focused = null;
+                hovered = null;
                 updateHighlight(false);
                 updateReveal(1);
             } else if (!started) {
@@ -162,7 +161,7 @@ final class AnimatedDonutChart extends HBox {
     }
 
     private void updateHighlight(boolean animate) {
-        Segment next = hovered != null ? hovered : focused;
+        Segment next = hovered;
         if (highlighted == next) return;
         highlighted = next;
         if (highlightMotion != null) highlightMotion.stop();
@@ -239,6 +238,7 @@ final class AnimatedDonutChart extends HBox {
             legend = new HBox(7, dot, name, count);
             legend.getStyleClass().add("donut-legend-row");
             legend.setAlignment(Pos.CENTER_LEFT);
+            // A refresh can move focus here. Focus alone should not highlight a sector.
             legend.setFocusTraversable(true);
             String detail = slice.name() + " · " + slice.count() + " 件 · " + percent;
             legend.setAccessibleText(detail);
@@ -246,11 +246,6 @@ final class AnimatedDonutChart extends HBox {
             Tooltip.install(hit, new Tooltip(detail));
             legend.setOnMouseEntered(event -> hover(true));
             legend.setOnMouseExited(event -> hover(false));
-            legend.focusedProperty().addListener((obs, previous, current) -> {
-                if (current) focused = this;
-                else if (focused == this) focused = null;
-                updateHighlight(true);
-            });
         }
 
         private void hover(boolean on) {

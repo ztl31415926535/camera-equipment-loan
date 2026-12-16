@@ -144,7 +144,7 @@ button.primary:disabled { -fx-opacity: 0.55; }
     -fx-background-radius: 6;
 }
 .donut-legend-row:highlighted { -fx-background-color: #eaf4f7; }
-.donut-legend-row:focused {
+.donut-legend-row:focus-visible {
     -fx-border-color: #2f8fa3;
     -fx-border-radius: 6;
     -fx-border-insets: -1;

@@ -46,14 +46,21 @@ public class StatisticsController implements AutoCloseable {
                 range.selectToggle(previous);
                 return;
             }
-            last30Days = current == range30;
-            refresh();
+            boolean recent = current == range30;
+            if (last30Days != recent) {
+                last30Days = recent;
+                loadStatistics(false);
+            }
         });
         rankingHost.getChildren().add(ranking);
-        refresh();
+        loadStatistics(false);
     }
 
     @FXML private void refresh() {
+        loadStatistics(true);
+    }
+
+    private void loadStatistics(boolean replayCharts) {
         if (busy || closed) return;
         setBusy(true);
         feedback.setText("正在加载统计数据…");
@@ -61,7 +68,7 @@ public class StatisticsController implements AutoCloseable {
         BackgroundTasks.run("statistics-database", () -> service.load(useRecentRange), snapshot -> {
             if (closed) return;
             setBusy(false);
-            render(snapshot);
+            render(snapshot, replayCharts);
         }, error -> {
             if (closed) return;
             setBusy(false);
@@ -69,21 +76,21 @@ public class StatisticsController implements AutoCloseable {
         });
     }
 
-    private void render(StatisticsService.Snapshot snapshot) {
+    private void render(StatisticsService.Snapshot snapshot, boolean replayCharts) {
         if (displayed == null || displayed.equipmentTotal() != snapshot.equipmentTotal()
                 || displayed.borrowTotal() != snapshot.borrowTotal()
                 || displayed.faultTotal() != snapshot.faultTotal()
                 || displayed.maintenanceTotal() != snapshot.maintenanceTotal()) {
             updateMetrics(snapshot);
         }
-        if (displayed == null || !displayed.categories().equals(snapshot.categories())) {
+        if (replayCharts || displayed == null || !displayed.categories().equals(snapshot.categories())) {
             renderCategory(snapshot);
         }
-        if (displayed == null || !displayed.statuses().equals(snapshot.statuses())) {
+        if (replayCharts || displayed == null || !displayed.statuses().equals(snapshot.statuses())) {
             renderStatus(snapshot);
         }
         displayed = snapshot;
-        ranking.setItems(snapshot.topEquipment());
+        ranking.setItems(snapshot.topEquipment(), replayCharts);
         feedback.setText("");
     }
 
