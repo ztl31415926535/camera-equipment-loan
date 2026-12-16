@@ -4,16 +4,18 @@ import cn.edu.camera.auth.UserSession;
 import cn.edu.camera.common.BackgroundTasks;
 import cn.edu.camera.equipment.Equipment;
 import cn.edu.camera.equipment.EquipmentDetailView;
-import cn.edu.camera.equipment.EquipmentService;
 import cn.edu.camera.equipment.EquipmentSpec;
 import cn.edu.camera.equipment.EquipmentSpecRepository;
 import java.sql.SQLException;
 import java.util.List;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
+import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.VBox;
+import javafx.stage.Screen;
 import javafx.stage.Window;
 
 /** 同型号榜单的只读详情，复用器材模块的详情视图。 */
@@ -26,32 +28,76 @@ public final class RankingDetailsDialog {
         dialog.initOwner(owner);
         dialog.setTitle("热门器材详情");
         dialog.setHeaderText(rank.name());
-        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
-        dialog.getDialogPane().getStylesheets().add(
+        var dialogPane = dialog.getDialogPane();
+        dialogPane.getButtonTypes().add(ButtonType.CLOSE);
+        dialogPane.getStylesheets().add(
                 RankingDetailsDialog.class.getResource("/styles/app.css").toExternalForm());
 
-        var summary = new Label(EquipmentService.categoryLabel(rank.category()) + " · " + rank.model()
-                + " · 借用 " + rank.count() + " 次");
-        summary.setWrapText(true);
-        var detail = new VBox(new Label("正在读取器材详情…"));
-        var pane = new ScrollPane(new VBox(12, summary, detail));
-        pane.setFitToWidth(true);
-        pane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        pane.setPrefViewportWidth(565);
-        pane.setMaxHeight(510);
-        dialog.getDialogPane().setContent(pane);
+        Rectangle2D screen = Screen.getScreensForRectangle(owner.getX(), owner.getY(), owner.getWidth(), owner.getHeight())
+                .stream().findFirst().orElse(Screen.getPrimary()).getVisualBounds();
+        dialogPane.setPrefWidth(Math.min(644, screen.getWidth() - 24));
+        var loading = new Label("正在读取器材详情…");
+        loading.getStyleClass().add("muted");
+        var detail = new VBox(loading);
+        dialogPane.setContent(detailCard(rank, detail));
         dialog.setOnShown(event -> BackgroundTasks.run("ranking-details", () -> load(rank, viewer), data -> {
             if (!dialog.isShowing()) return;
             if (data == null) {
-                detail.getChildren().setAll(new Label("器材资料已变化，请刷新榜单。"));
+                showMessage(detail, "器材资料已变化，请刷新榜单。");
             } else {
-                detail.getChildren().setAll(new Label("同型号器材示例"),
-                        EquipmentDetailView.create(data.asset(), data.specs(), data.specError()));
+                detail.getChildren().setAll(EquipmentDetailView.create(data.asset(), data.specs(), data.specError()));
             }
+            fitToScreen(dialogPane, owner, screen);
         }, error -> {
-            if (dialog.isShowing()) detail.getChildren().setAll(new Label("器材详情读取失败，请稍后重试。"));
+            if (!dialog.isShowing()) return;
+            showMessage(detail, "器材详情读取失败，请稍后重试。");
+            fitToScreen(dialogPane, owner, screen);
         }));
         dialog.show();
+    }
+
+    private static VBox detailCard(StatisticsService.EquipmentRank rank, VBox detail) {
+        var summary = new Label("借用 " + rank.count() + " 次 · 同型号器材资料");
+        summary.getStyleClass().add("status-strip");
+        summary.setWrapText(true);
+        summary.setMaxWidth(Double.MAX_VALUE);
+        var card = new VBox(14, summary, detail);
+        card.getStyleClass().add("section-card");
+        return card;
+    }
+
+    private static void showMessage(VBox detail, String text) {
+        var message = new Label(text);
+        message.getStyleClass().add("muted");
+        message.setWrapText(true);
+        detail.getChildren().setAll(message);
+    }
+
+    private static void fitToScreen(DialogPane pane, Window owner, Rectangle2D screen) {
+        var window = pane.getScene().getWindow();
+        pane.applyCss();
+        double width = pane.getPrefWidth();
+        double decoration = Math.max(0, window.getHeight() - pane.getHeight());
+        double maxPaneHeight = screen.getHeight() - decoration - 24;
+        double preferredHeight = pane.prefHeight(width);
+        if (preferredHeight > maxPaneHeight) {
+            // Keep the full card visible when it fits. Only content taller than the screen needs scrolling.
+            var card = pane.getContent();
+            double nonCardHeight = preferredHeight - card.prefHeight(Math.max(0, card.getLayoutBounds().getWidth()));
+            pane.setContent(null);
+            var scroller = new ScrollPane(card);
+            scroller.setFitToWidth(true);
+            scroller.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+            scroller.setPrefViewportHeight(Math.max(80, maxPaneHeight - nonCardHeight - 8));
+            pane.setContent(scroller);
+        }
+        window.sizeToScene();
+        window.setX(Math.max(screen.getMinX(),
+                Math.min(owner.getX() + (owner.getWidth() - window.getWidth()) / 2,
+                        screen.getMaxX() - window.getWidth())));
+        window.setY(Math.max(screen.getMinY(),
+                Math.min(owner.getY() + (owner.getHeight() - window.getHeight()) / 2,
+                        screen.getMaxY() - window.getHeight())));
     }
 
     private static Detail load(StatisticsService.EquipmentRank rank, UserSession viewer) throws SQLException {
