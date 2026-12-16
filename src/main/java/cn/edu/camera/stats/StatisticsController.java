@@ -4,7 +4,6 @@ import cn.edu.camera.auth.UserSession;
 import cn.edu.camera.common.BackgroundTasks;
 import javafx.fxml.FXML;
 import javafx.scene.chart.BarChart;
-import javafx.scene.chart.PieChart;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ToggleButton;
@@ -32,6 +31,7 @@ public class StatisticsController {
     private final ToggleGroup range = new ToggleGroup();
     private boolean busy;
     private boolean last30Days;
+    private StatisticsService.Snapshot displayed;
 
     @FXML private void initialize() {
         UserSession.current().requireAdmin();
@@ -74,8 +74,13 @@ public class StatisticsController {
         metricBorrows.setText(Long.toString(snapshot.borrowTotal()));
         metricFaults.setText(Long.toString(snapshot.faultTotal()));
         metricMaintenance.setText(Long.toString(snapshot.maintenanceTotal()));
-        renderCategory(snapshot);
-        renderStatus(snapshot);
+        if (displayed == null || !displayed.categories().equals(snapshot.categories())) {
+            renderCategory(snapshot);
+        }
+        if (displayed == null || !displayed.statuses().equals(snapshot.statuses())) {
+            renderStatus(snapshot);
+        }
+        displayed = snapshot;
         renderEquipment(snapshot);
         leaderboard.setItems(snapshot.topEquipment());
         boolean empty = snapshot.empty();
@@ -89,8 +94,7 @@ public class StatisticsController {
         if (snapshot.categories().isEmpty()) {
             categoryBox.getChildren().add(emptyLabel("暂无器材数据。"));
         } else {
-            PieChart chart = Charts.categoryPie(snapshot.categories());
-            categoryBox.getChildren().add(chart);
+            categoryBox.getChildren().add(Charts.categoryDonut(snapshot.categories()));
         }
     }
 
@@ -99,7 +103,7 @@ public class StatisticsController {
         if (snapshot.statuses().isEmpty()) {
             statusBox.getChildren().add(emptyLabel("暂无器材数据。"));
         } else {
-            statusBox.getChildren().add(Charts.statusPie(snapshot.statuses()));
+            statusBox.getChildren().add(Charts.statusDonut(snapshot.statuses()));
         }
     }
 

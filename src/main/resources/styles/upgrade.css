@@ -133,6 +133,22 @@ button.primary:disabled { -fx-opacity: 0.55; }
 .legend-dot { -fx-min-width: 10; -fx-min-height: 10; -fx-background-radius: 5; }
 .legend-name { -fx-text-fill: #173653; -fx-font-size: 12px; }
 .legend-value { -fx-text-fill: #566b7d; -fx-font-size: 12px; }
+.donut-value { -fx-text-fill: #19475a; -fx-font-size: 27px; -fx-font-weight: bold; }
+.donut-caption { -fx-text-fill: #526b7d; -fx-font-size: 12px; }
+.donut-legend, .donut-legend > .viewport {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+.donut-legend-row {
+    -fx-padding: 6 8;
+    -fx-background-radius: 6;
+}
+.donut-legend-row:highlighted { -fx-background-color: #eaf4f7; }
+.donut-legend-row:focused {
+    -fx-border-color: #2f8fa3;
+    -fx-border-radius: 6;
+    -fx-border-insets: -1;
+}
 .empty-state { -fx-alignment: center; -fx-spacing: 6; -fx-padding: 26; }
 .empty-title { -fx-text-fill: #40566a; -fx-font-size: 13px; -fx-font-weight: bold; }
 .empty-text { -fx-text-fill: #6b7f90; -fx-font-size: 12px; -fx-text-wrap: true; }

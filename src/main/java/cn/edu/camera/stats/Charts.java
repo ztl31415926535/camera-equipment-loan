@@ -1,15 +1,44 @@
 package cn.edu.camera.stats;
 
+import java.util.ArrayList;
 import java.util.List;
 import javafx.scene.chart.BarChart;
 import javafx.scene.chart.CategoryAxis;
 import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.PieChart;
 import javafx.scene.chart.XYChart;
+import javafx.scene.layout.Region;
+import javafx.scene.paint.Color;
 
 /** 可复用图表工厂：1/2 号可直接把返回节点嵌入自己的页面。 */
 public final class Charts {
+    private static final List<Color> CATEGORY_COLORS = List.of(
+            Color.web("#19788b"), Color.web("#689eb6"), Color.web("#8175a9"),
+            Color.web("#c28a39"), Color.web("#467d6b"), Color.web("#b06c6b"),
+            Color.web("#5a7da6"), Color.web("#98a872"));
+
     private Charts() {}
+
+    public static Region categoryDonut(List<StatisticsService.CategorySlice> slices) {
+        var data = new ArrayList<AnimatedDonutChart.Slice>();
+        for (int i = 0; i < slices.size(); i++) {
+            var slice = slices.get(i);
+            data.add(new AnimatedDonutChart.Slice(slice.label(), slice.count(),
+                    CATEGORY_COLORS.get(i % CATEGORY_COLORS.size())));
+        }
+        return new AnimatedDonutChart(data);
+    }
+
+    public static Region statusDonut(List<StatisticsService.StatusSlice> slices) {
+        return new AnimatedDonutChart(slices.stream().map(slice -> {
+            Color color = switch (slice.status()) {
+                case AVAILABLE -> Color.web("#248770");
+                case MAINTENANCE -> Color.web("#cc8c3b");
+                case RETIRED -> Color.web("#657b92");
+            };
+            return new AnimatedDonutChart.Slice(slice.label(), slice.count(), color);
+        }).toList());
+    }
 
     public static PieChart categoryPie(List<StatisticsService.CategorySlice> slices) {
         return pie(slices.stream().map(s -> new PieChart.Data(

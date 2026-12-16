@@ -29,7 +29,6 @@ import javafx.scene.control.TableRow;
 import javafx.scene.control.TextFormatter;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.MouseButton;
-import javafx.scene.chart.PieChart;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -578,9 +577,9 @@ public class EquipmentController {
         } else {
             HBox charts = new HBox(14);
             charts.getChildren().addAll(
-                    chartPanel("类别分布", Charts.categoryPie(
+                    chartPanel("类别分布", Charts.categoryDonut(
                             EquipmentStatistics.categorySlices(filteredItems))),
-                    chartPanel("状态分布", Charts.statusPie(
+                    chartPanel("状态分布", Charts.statusDonut(
                             EquipmentStatistics.statusSlices(filteredItems))));
             content.getChildren().add(charts);
         }
@@ -588,7 +587,7 @@ public class EquipmentController {
         dialog.showAndWait();
     }
 
-    private VBox chartPanel(String title, PieChart chart) {
+    private VBox chartPanel(String title, javafx.scene.layout.Region chart) {
         Label label = new Label(title);
         label.getStyleClass().add("section-title");
         chart.setPrefWidth(430);
