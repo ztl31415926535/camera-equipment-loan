@@ -22,6 +22,14 @@
   </fx:define>
   <content><VBox spacing="14" styleClass="student-content">
     <Label text="器材预约" styleClass="student-title"/>
+    <HBox fx:id="maintenanceBanner" visible="false" managed="false"
+          spacing="12" alignment="CENTER_LEFT" styleClass="student-fault-banner">
+      <VBox spacing="4" HBox.hgrow="ALWAYS">
+        <Label fx:id="maintenanceSummary" wrapText="true" styleClass="student-fault-title"/>
+        <Label fx:id="maintenanceBreakdown" wrapText="true" styleClass="student-fault-text"/>
+      </VBox>
+      <Hyperlink fx:id="maintenanceLink" text="查看受影响预约" onAction="#showAffectedBookings"/>
+    </HBox>
     <Label fx:id="result" text="" wrapText="true" maxWidth="1.7976931348623157E308" styleClass="student-notice"/>
     <VBox fx:id="controls" spacing="14">
       <VBox spacing="10" styleClass="student-card">

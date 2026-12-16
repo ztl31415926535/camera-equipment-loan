@@ -36,13 +36,24 @@ class SystemIntegrationTest {
                 admin.returnEquipment(loan, "完好");
             }
             long pending = student.submit(a, slot(4), "采访");
-            assertTrue(student.pendingMaintenance().isEmpty());
+            long approved = student.submit(a, slot(5), "故障前已批准的预约");
+            admin.approve(approved, null);
+            assertEquals(0, student.maintenanceImpact().total());
             replacement(db,"admin_demo").reportFault(a, "镜头故障");
-            assertEquals(pending, student.pendingMaintenance().getFirst().reservationId());
-            assertTrue(other.pendingMaintenance().isEmpty());
+            assertEquals(new BookingService.MaintenanceImpact(1, 1), student.maintenanceImpact());
+            assertEquals(java.util.Set.of(pending, approved), student.loadMyBookings().stream()
+                    .filter(BookingRecord::maintenanceAffected).map(BookingRecord::id)
+                    .collect(java.util.stream.Collectors.toSet()));
+            assertEquals(0, other.maintenanceImpact().total());
             assertEquals("PENDING", db.value("SELECT status FROM reservation WHERE id="+pending));
             student.cancel(pending);
-            assertTrue(student.pendingMaintenance().isEmpty());
+            assertEquals(new BookingService.MaintenanceImpact(0, 1), student.maintenanceImpact());
+            var swap = replacement(db, "student_demo");
+            var options = swap.loadReplacementOptions(approved);
+            assertEquals(a, options.reservation().oldEquipmentId());
+            assertEquals(b, options.candidates().getFirst().id());
+            swap.replace(approved, a, b, "确认替代器材");
+            assertEquals(0, student.maintenanceImpact().total());
             try (var connection = db.open()) {
                 var ranks = new cn.edu.camera.stats.StatisticsService().topEquipment(connection, null);
                 assertEquals(1, ranks.size());

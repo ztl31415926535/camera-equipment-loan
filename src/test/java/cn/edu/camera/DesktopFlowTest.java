@@ -32,10 +32,14 @@ class DesktopFlowTest {
                 .map(Stage.class::cast).findFirst().orElse(null);
     }
     private DialogPane faultPicker() {
+        return dialogWith("faultPickerTable");
+    }
+
+    private DialogPane dialogWith(String nodeId) {
         return javafx.stage.Window.getWindows().stream()
                 .filter(w -> w.isShowing() && w.getScene() != null)
                 .map(w -> w.getScene().getRoot())
-                .filter(root -> root instanceof DialogPane && root.lookup("#faultPickerTable") != null)
+                .filter(root -> root instanceof DialogPane && root.lookup("#" + nodeId) != null)
                 .map(DialogPane.class::cast)
                 .findFirst().orElse(null);
     }
@@ -207,15 +211,30 @@ class DesktopFlowTest {
                 fx(()->{var pane=(DialogPane)javafx.stage.Window.getWindows().stream().filter(w->w.getScene()!=null && w.getScene().getRoot() instanceof DialogPane).findFirst().orElseThrow().getScene().getRoot();((Button)pane.lookupButton(pane.getButtonTypes().stream().filter(t->t.getButtonData()==ButtonBar.ButtonData.OK_DONE).findFirst().orElseThrow())).fire();return null;});
                 waitFor(()->((TableView<?>)node("affectedReservations")).getItems().size()==1 && !node("affectedReservations").isDisabled());
                 assertTrue(fx(()->((Label)node("result")).getText().contains("本次新增待换机 1 条")));
-                fx(()->{((TableView<?>)node("affectedReservations")).getSelectionModel().selectFirst();return null;});
-                waitFor(()->((TableView<?>)node("candidates")).getItems().size()==1);snapshot("05-replacement");
+                assertNull(fx(()->node("candidates")));
+                snapshot("05-replacement");
                 logout();login("student_demo","Student@123");
-                click("myBookingsButton"); waitFor(()->((TableView<?>)node("bookings")).getItems().size()==1);
+                waitFor(()->node("maintenanceBanner").isVisible());
+                assertTrue(fx(()->((Label)node("maintenanceBreakdown")).getText().contains("待换机 1 条")));
+                fx(()->{((Hyperlink)node("maintenanceLink")).fire();return null;});
+                waitFor(()->((TableView<?>)node("bookings")).getItems().size()==1);
+                assertTrue(fx(()->((ToggleButton)node("affectedOnly")).isSelected()));
                 fx(()->{((TableView<?>)node("bookings")).getSelectionModel().selectFirst();return null;});click("replacementButton");
-                waitFor(()->javafx.stage.Window.getWindows().stream().anyMatch(w->w.getScene()!=null && w.getScene().getRoot() instanceof DialogPane));
-                fx(()->{var pane=(DialogPane)javafx.stage.Window.getWindows().stream()
-                    .filter(w->w.getScene()!=null && w.getScene().getRoot() instanceof DialogPane).findFirst().orElseThrow().getScene().getRoot();
-                    ((Button)pane.lookupButton(pane.getButtonTypes().stream().filter(t->t.getButtonData()==ButtonBar.ButtonData.OK_DONE).findFirst().orElseThrow())).fire();return null;});
+                waitFor(()->{
+                    var pane = dialogWith("replacementPickerTable");
+                    return pane != null && ((TableView<?>)pane.lookup("#replacementPickerTable")).getItems().size()==1;
+                });
+                fx(()->{
+                    var pane = dialogWith("replacementPickerTable");
+                    var confirm = (Button)pane.lookup("#replacementPickerConfirm");
+                    assertTrue(confirm.isDisabled());
+                    ((TableView<?>)pane.lookup("#replacementPickerTable")).getSelectionModel().selectFirst();
+                    confirm.fire();
+                    return null;
+                });
+                waitFor(()->!node("refreshButton").isDisabled() && ((Label)node("result")).getText().contains("换机成功"));
+                assertEquals(0, fx(()->((TableView<?>)node("bookings")).getItems().size()));
+                fx(()->{((ToggleButton)node("affectedOnly")).fire();return null;});
                 waitFor(()->!node("refreshButton").isDisabled() && ((TableView<BookingRecord>)node("bookings")).getItems().getFirst().status().name().equals("APPROVED"));
                 assertEquals("CAM-02",fx(()->((TableView<BookingRecord>)node("bookings")).getItems().getFirst().assetCode()));snapshot("06-replaced-booking");
                 click("bookingButton");waitFor(()->!node("refreshButton").isDisabled());
@@ -231,15 +250,11 @@ class DesktopFlowTest {
                 db.execute("UPDATE reservation SET status='PENDING' WHERE status='CANCELLED'");
                 db.execute("UPDATE equipment SET status='MAINTENANCE' WHERE asset_code='TRI-01'");
                 click("bookingButton");
-                waitFor(() -> javafx.stage.Window.getWindows().stream().anyMatch(w ->
-                        w.getScene().getRoot() instanceof DialogPane pane && pane.getHeaderText().contains("待审批")));
-                fx(() -> {
-                    var pane = (DialogPane) javafx.stage.Window.getWindows().stream()
-                            .filter(w -> w.getScene().getRoot() instanceof DialogPane).findFirst().orElseThrow().getScene().getRoot();
-                    assertTrue(((TextArea)pane.lookup(".text-area")).getText().contains("三脚架"));
-                    ((Button)pane.lookupButton(ButtonType.OK)).fire();
-                    return null;
-                });
+                waitFor(() -> node("maintenanceBanner").isVisible());
+                assertTrue(fx(() -> ((Label)node("maintenanceBreakdown")).getText().contains("待审批 1 条")));
+                fx(()->{((Hyperlink)node("maintenanceLink")).fire();return null;});
+                waitFor(()->((TableView<?>)node("bookings")).getItems().size()==1);
+                assertEquals("TRI-01", fx(()->((TableView<BookingRecord>)node("bookings")).getItems().getFirst().assetCode()));
             } finally {
                 fx(()->{if(stage!=null)stage.close();UserSession.signOut();return null;});
                 Platform.exit();System.clearProperty("camera.db.config");if(config!=null)Files.deleteIfExists(config);

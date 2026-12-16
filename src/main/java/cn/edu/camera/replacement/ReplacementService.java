@@ -22,6 +22,8 @@ public class ReplacementService {
 
     public record FaultReceipt(int newlyWaiting, long pendingAffected) {}
 
+    public record ReplacementOptions(AffectedReservation reservation, List<EquipmentItem> candidates) {}
+
     private final String operatorUsername;
     private final ConnectionProvider connections;
     private final ReplacementRepository repository;
@@ -71,6 +73,10 @@ public class ReplacementService {
     }
 
     public List<EquipmentItem> candidates(long reservationId) throws SQLException {
+        return loadReplacementOptions(reservationId).candidates();
+    }
+
+    public ReplacementOptions loadReplacementOptions(long reservationId) throws SQLException {
         requirePositive(reservationId, "预约编号无效。");
         try (var connection = connections.open()) {
             AffectedReservation reservation = repository.reservation(connection, reservationId);
@@ -79,7 +85,7 @@ public class ReplacementService {
             if (reservation.status() != ReservationStatus.REPLACEMENT_REQUIRED) {
                 throw new IllegalArgumentException("该预约当前不需要换机，请刷新后查看。");
             }
-            return repository.candidates(connection, reservation);
+            return new ReplacementOptions(reservation, repository.candidates(connection, reservation));
         }
     }
 
@@ -155,9 +161,6 @@ public class ReplacementService {
         return user.id();
     }
 
-    public long originalEquipment(long reservationId) throws SQLException {
-        try(var c=connections.open()) { var r=repository.reservation(c,reservationId);requireViewer(c,r);return r.oldEquipmentId(); }
-    }
     public String history() throws SQLException {
         try(var c=connections.open()) { requireAdmin(c);return repository.history(c); }
     }

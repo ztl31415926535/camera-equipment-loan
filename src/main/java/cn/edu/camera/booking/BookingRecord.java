@@ -5,7 +5,14 @@ import cn.edu.camera.model.ReservationStatus;
 
 public record BookingRecord(long id, String assetCode, String equipmentName,
                             LocalDateTime start, LocalDateTime end,
-                            String purpose, ReservationStatus status, String reviewNote, String returnNote) {
+                            String purpose, ReservationStatus status, String reviewNote, String returnNote,
+                            boolean maintenanceAffected) {
+    public BookingRecord(long id, String assetCode, String equipmentName, LocalDateTime start,
+                         LocalDateTime end, String purpose, ReservationStatus status,
+                         String reviewNote, String returnNote) {
+        this(id, assetCode, equipmentName, start, end, purpose, status, reviewNote, returnNote, false);
+    }
+
     public String returnedLabel() {
         return switch (status) {
             case RETURNED -> "是";

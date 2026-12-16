@@ -14,6 +14,7 @@
           <ComboBox fx:id="scope" prefWidth="140"/>
           <ComboBox fx:id="status" promptText="全部状态" prefWidth="135"/>
           <TextField fx:id="keyword" promptText="搜索预约编号、器材或用途" prefWidth="270"/>
+          <ToggleButton fx:id="affectedOnly" text="仅看受故障影响"/>
           <Button text="重置" onAction="#resetFilters"/>
           <Button fx:id="refreshButton" text="刷新记录" onAction="#refresh"/>
         </FlowPane>

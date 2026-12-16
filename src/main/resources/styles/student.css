@@ -29,3 +29,18 @@
 .booking-form .student-notice { -fx-padding: 6 10; }
 #equipmentTable .table-row-cell:filled { -fx-cursor: hand; }
 #equipmentTable .table-row-cell:filled:hover { -fx-background-color: #edf5fc; }
+.student-fault-banner {
+    -fx-background-color: rgba(255, 225, 176, 0.58);
+    -fx-background-radius: 10;
+    -fx-border-color: #efd5af;
+    -fx-border-radius: 10;
+    -fx-padding: 12 16;
+}
+.student-fault-title {
+    -fx-text-fill: #69430f;
+    -fx-font-weight: bold;
+    -fx-font-size: 14px;
+}
+.student-fault-text, .student-fault-banner .hyperlink {
+    -fx-text-fill: #78531e;
+}

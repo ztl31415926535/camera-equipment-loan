@@ -13,7 +13,6 @@ public class MainController {
     @FXML private Label identity;
     @FXML private Button equipmentButton,bookingButton,myBookingsButton,checkoutNavButton,replacementNavButton,statisticsButton;
     private AutoCloseable currentPage;
-    private final java.util.Set<Long> notifiedBookings = new java.util.HashSet<>();
     @FXML private void initialize() {
         var user=UserSession.current();
         identity.setText(user.displayName()+" · "+(user.isAdmin()?"管理员":"学生"));
@@ -46,7 +45,7 @@ public class MainController {
             cn.edu.camera.ui.UiMotion.installButtonFeedback(view);
             content.getChildren().setAll(view);
             if (currentPage instanceof cn.edu.camera.booking.BookingController booking)
-                booking.watchMaintenance(notifiedBookings);
+                booking.watchMaintenance(this::showAffectedBookings);
             for(Button b:new Button[]{equipmentButton,bookingButton,myBookingsButton,checkoutNavButton,replacementNavButton,statisticsButton})
                 b.getStyleClass().remove("active-nav");
             switch(page) {
@@ -59,6 +58,13 @@ public class MainController {
             }
         } catch(Exception ex) { new Alert(Alert.AlertType.ERROR,"页面加载失败："+ex.getMessage()).showAndWait(); }
     }
+    private void showAffectedBookings() {
+        showMyBookings();
+        if (currentPage instanceof cn.edu.camera.booking.MyBookingsController bookings) {
+            bookings.showAffectedBookings();
+        }
+    }
+
     private void closeCurrentPage() {
         if (currentPage != null) try { currentPage.close(); } catch (Exception ex) { ex.printStackTrace(); }
         currentPage = null;

@@ -27,7 +27,6 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
-import javafx.scene.layout.VBox;
 import javafx.stage.Window;
 
 public class ReplacementController implements AutoCloseable {
@@ -50,16 +49,13 @@ public class ReplacementController implements AutoCloseable {
 
     @FXML private Button pickEquipmentButton, clearEquipmentButton, refreshButton, historyButton, reportFaultButton;
     @FXML private TextArea reason;
-    @FXML private Label selectedName, selectedMeta, result, impactSummary, candidateHint;
+    @FXML private Label selectedName, selectedMeta, result, impactSummary;
     @FXML private HBox workflowStepOne, workflowStepTwo, workflowStepThree;
     @FXML private Region workflowLineOne, workflowLineTwo;
     @FXML private ComboBox<ImpactFilter> impactFilter;
     @FXML private TableView<AffectedReservation> affectedReservations;
     @FXML private TableColumn<AffectedReservation, String> reservationIdColumn, studentColumn, timeColumn, purposeColumn;
     @FXML private TableColumn<AffectedReservation, ReservationStatus> reservationStatusColumn;
-    @FXML private VBox candidatePanel;
-    @FXML private TableView<EquipmentItem> candidates;
-    @FXML private TableColumn<EquipmentItem, String> candidateCodeColumn, candidateNameColumn, candidateModelColumn;
 
     private static final DateTimeFormatter DISPLAY_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private final String username = UserSession.current().username();
@@ -99,16 +95,9 @@ public class ReplacementController implements AutoCloseable {
         });
         purposeColumn.setCellValueFactory(c -> text(c.getValue().purpose()));
         affectedReservations.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
-        candidateCodeColumn.setCellValueFactory(c -> text(c.getValue().assetCode()));
-        candidateNameColumn.setCellValueFactory(c -> text(c.getValue().name()));
-        candidateModelColumn.setCellValueFactory(c -> text(c.getValue().modelCode()));
-        candidates.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         impactFilter.getItems().setAll(ImpactFilter.values());
         impactFilter.setValue(ImpactFilter.ALL);
         impactFilter.valueProperty().addListener((obs, old, current) -> filterAffected());
-        affectedReservations.getSelectionModel().selectedItemProperty().addListener(
-                (obs, old, row) -> loadCandidates(row));
-        closeCandidatePanel();
         filterAffected();
         updateWorkflow(1);
         updateActions();
@@ -205,7 +194,6 @@ public class ReplacementController implements AutoCloseable {
                 ? "已批准 " + (affected.size() - unapproved) + " 条 · 未批准 " + unapproved + " 条" : "");
         affectedReservations.setPlaceholder(new Label(previewReady
                 ? "没有符合筛选条件的受影响预约。" : "选择器材后核对受影响的预约。"));
-        closeCandidatePanel();
     }
 
     @FXML
@@ -250,26 +238,6 @@ public class ReplacementController implements AutoCloseable {
         updateWorkflow(3);
         UiMotion.playSuccessFocus(result);
         loadPreview(message);
-    }
-
-    private void loadCandidates(AffectedReservation reservation) {
-        closeCandidatePanel();
-        if (reservation == null || reservation.status() != ReservationStatus.REPLACEMENT_REQUIRED) return;
-        candidatePanel.setVisible(true);
-        candidatePanel.setManaged(true);
-        candidateHint.setText("正在查询同型号备机…");
-        execute(() -> service.candidates(reservation.id()), items -> {
-            candidates.getItems().setAll(items);
-            candidateHint.setText(items.isEmpty() ? "当前没有符合原借还时段的同型号备机。"
-                    : "共 " + items.size() + " 件 · 由学生在我的预约中确认");
-        }, error -> candidateHint.setText("读取备机失败。" + BackgroundTasks.message(error)));
-    }
-
-    private void closeCandidatePanel() {
-        candidates.getItems().clear();
-        candidatePanel.setVisible(false);
-        candidatePanel.setManaged(false);
-        candidateHint.setText("");
     }
 
     @FXML
@@ -319,7 +287,6 @@ public class ReplacementController implements AutoCloseable {
         clearEquipmentButton.setManaged(canClear);
         clearEquipmentButton.setDisable(busy || !canClear);
         affectedReservations.setDisable(busy);
-        candidates.setDisable(busy);
         reason.setDisable(busy);
         impactFilter.setDisable(busy || !previewReady);
         refreshButton.setDisable(busy || selected == null);

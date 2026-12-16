@@ -18,6 +18,7 @@ import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.input.MouseButton;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 
@@ -35,9 +36,10 @@ public class BookingController extends StudentPageController {
     @FXML private Label formResult;
     private Stage popup;
     private final javafx.animation.Timeline noticeTimer = new javafx.animation.Timeline();
-    private java.util.Set<Long> notified;
+    @FXML private HBox maintenanceBanner;
+    @FXML private Label maintenanceSummary, maintenanceBreakdown;
+    private Runnable openAffectedBookings;
     private boolean checkingNotices;
-    private Alert maintenanceAlert;
     private StudentFeatureProvider.Feature calendar;
     private final PauseTransition singleClick = new PauseTransition(Duration.millis(260));
     @FXML private VBox calendarSlot, rankingSlot, kitSlot;
@@ -135,54 +137,40 @@ public class BookingController extends StudentPageController {
                 });
     }
 
-    // MainController owns the set for one login, including visits to My Bookings.
-    public void watchMaintenance(java.util.Set<Long> alreadyShown) {
-        notified = alreadyShown;
+    public void watchMaintenance(Runnable openAffectedBookings) {
+        this.openAffectedBookings = openAffectedBookings;
         noticeTimer.getKeyFrames().setAll(new javafx.animation.KeyFrame(Duration.seconds(15), e -> checkMaintenance()));
         noticeTimer.setCycleCount(javafx.animation.Animation.INDEFINITE);
         noticeTimer.play();
-    }
-
-    private boolean homepageReady() {
-        return !disposed && !busy && notified != null && equipmentTable.getScene() != null
-                && equipmentTable.getScene().getWindow() != null && equipmentTable.getScene().getWindow().isShowing()
-                && (popup == null || !popup.isShowing()) && maintenanceAlert == null;
+        checkMaintenance();
     }
 
     private void checkMaintenance() {
-        if (!homepageReady() || checkingNotices) return;
+        if (disposed || openAffectedBookings == null || checkingNotices) return;
         checkingNotices = true;
-        cn.edu.camera.common.BackgroundTasks.run("pending-maintenance", service::pendingMaintenance, notices -> {
+        cn.edu.camera.common.BackgroundTasks.run("maintenance-impact", service::maintenanceImpact, impact -> {
             checkingNotices = false;
-            if (!homepageReady()) return;
-            notified.retainAll(notices.stream().map(BookingService.MaintenanceNotice::reservationId).toList());
-            var fresh = notices.stream().filter(n -> !notified.contains(n.reservationId())).toList();
-            if (fresh.isEmpty()) return;
-            singleClick.stop();
-            var format = java.time.format.DateTimeFormatter.ofPattern("MM-dd HH:mm");
-            var lines = fresh.stream().map(n -> "#" + n.reservationId() + "  " + n.start().format(format)
-                    + "  " + n.name()).collect(java.util.stream.Collectors.joining("\n"));
-            maintenanceAlert = new Alert(Alert.AlertType.WARNING, "申请仍在待审批中，可在“我的预约”取消后重新选择器材。", ButtonType.OK);
-            maintenanceAlert.initOwner(equipmentTable.getScene().getWindow());
-            maintenanceAlert.setTitle("器材维修提醒");
-            maintenanceAlert.setHeaderText("待审批的预约中有器材正在维修");
-            var list = new TextArea(lines);
-            list.setEditable(false);
-            list.setWrapText(true);
-            list.setPrefRowCount(Math.min(6, fresh.size() + 1));
-            var hint = new Label(maintenanceAlert.getContentText());
-            hint.setWrapText(true);
-            maintenanceAlert.getDialogPane().setContent(new VBox(10, list, hint));
-            maintenanceAlert.setOnHidden(e -> {
-                maintenanceAlert = null;
-                if (!disposed) refresh();
-            });
-            maintenanceAlert.show();
-            fresh.forEach(n -> notified.add(n.reservationId()));
+            if (!disposed) showMaintenanceImpact(impact);
         }, error -> {
             checkingNotices = false;
-            if (homepageReady()) message("维修提醒暂时无法更新，请稍后刷新。", true);
+            if (!disposed && maintenanceBanner.isVisible()) {
+                maintenanceBreakdown.setText("提醒暂未更新，可进入我的预约核对。");
+            }
         });
+    }
+
+    private void showMaintenanceImpact(BookingService.MaintenanceImpact impact) {
+        boolean show = impact.total() > 0;
+        maintenanceBanner.setVisible(show);
+        maintenanceBanner.setManaged(show);
+        maintenanceSummary.setText("你有 " + impact.total() + " 条预约受器材故障影响");
+        maintenanceBreakdown.setText("待审批 " + impact.pending() + " 条 · 待换机 " + impact.waiting() + " 条");
+    }
+
+    @FXML private void showAffectedBookings() {
+        if (disposed || openAffectedBookings == null) return;
+        singleClick.stop();
+        openAffectedBookings.run();
     }
 
     @FXML private void refresh() { refreshCatalog(""); }
@@ -403,7 +391,6 @@ public class BookingController extends StudentPageController {
         if (popup != null) popup.hide();
         super.close();
         noticeTimer.stop();
-        if (maintenanceAlert != null) maintenanceAlert.hide();
         if (features != null) features.close();
     }
 }

@@ -82,19 +82,5 @@
       </TableView>
     </VBox>
 
-    <VBox fx:id="candidatePanel" spacing="8" styleClass="data-card" visible="false" managed="false">
-      <HBox spacing="10" alignment="CENTER_LEFT">
-        <Label text="同型号可用替代器材" styleClass="section-title"/>
-        <Label fx:id="candidateHint" wrapText="true" styleClass="muted" HBox.hgrow="ALWAYS"/>
-      </HBox>
-      <TableView fx:id="candidates" minHeight="118" prefHeight="148">
-        <placeholder><Label text="暂无可展示的备机。"/></placeholder>
-        <columns>
-          <TableColumn fx:id="candidateCodeColumn" text="资产编号" prefWidth="120" maxWidth="175"/>
-          <TableColumn fx:id="candidateNameColumn" text="器材名称" prefWidth="224"/>
-          <TableColumn fx:id="candidateModelColumn" text="型号" prefWidth="160" maxWidth="244"/>
-        </columns>
-      </TableView>
-    </VBox>
   </VBox>
 </ScrollPane>

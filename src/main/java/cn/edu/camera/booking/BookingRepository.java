@@ -7,6 +7,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class BookingRepository {
+    private static final String MAINTENANCE_IMPACT = """
+            r.status IN ('PENDING','REPLACEMENT_REQUIRED')
+            AND e.status='MAINTENANCE' AND r.end_at > CURRENT_TIMESTAMP
+            """;
+
     public long studentId(Connection connection, String username) throws SQLException {
         try (var query = connection.prepareStatement(
                 "SELECT id FROM app_user WHERE username=? AND role='STUDENT'")) {
@@ -33,36 +38,37 @@ public class BookingRepository {
         return result;
     }
 
-    public List<BookingService.MaintenanceNotice> pendingMaintenance(Connection connection, long studentId)
+    public BookingService.MaintenanceImpact maintenanceImpact(Connection connection, long studentId)
             throws SQLException {
-        var result = new ArrayList<BookingService.MaintenanceNotice>();
         try (var query = connection.prepareStatement("""
-                SELECT r.id, e.name, r.start_at FROM reservation r JOIN equipment e ON e.id=r.equipment_id
-                WHERE r.student_id=? AND r.status='PENDING' AND e.status='MAINTENANCE'
-                  AND r.end_at > CURRENT_TIMESTAMP ORDER BY r.start_at, r.id
-                """)) {
+                SELECT COUNT(CASE WHEN r.status='PENDING' THEN 1 END),
+                       COUNT(CASE WHEN r.status='REPLACEMENT_REQUIRED' THEN 1 END)
+                FROM reservation r JOIN equipment e ON e.id=r.equipment_id
+                WHERE r.student_id=? AND %s
+                """.formatted(MAINTENANCE_IMPACT))) {
             query.setLong(1, studentId);
             try (var rows = query.executeQuery()) {
-                while (rows.next()) result.add(new BookingService.MaintenanceNotice(
-                        rows.getLong(1), rows.getString(2), rows.getTimestamp(3).toLocalDateTime()));
+                rows.next();
+                return new BookingService.MaintenanceImpact(rows.getLong(1), rows.getLong(2));
             }
         }
-        return result;
     }
 
     public List<BookingRecord> myBookings(Connection connection, long studentId) throws SQLException {
         var result = new ArrayList<BookingRecord>();
         try (var query = connection.prepareStatement("""
-                SELECT r.id, e.asset_code, e.name, r.start_at, r.end_at, r.purpose, r.status, r.review_note, r.return_note
+                SELECT r.id, e.asset_code, e.name, r.start_at, r.end_at, r.purpose,
+                       r.status, r.review_note, r.return_note, (%s) AS maintenance_affected
                 FROM reservation r JOIN equipment e ON e.id=r.equipment_id
                 WHERE r.student_id=? ORDER BY r.created_at DESC, r.id DESC
-                """)) {
+                """.formatted(MAINTENANCE_IMPACT))) {
             query.setLong(1, studentId);
             try (var rows = query.executeQuery()) {
                 while (rows.next()) {
                     result.add(new BookingRecord(rows.getLong(1), rows.getString(2), rows.getString(3),
                             rows.getTimestamp(4).toLocalDateTime(), rows.getTimestamp(5).toLocalDateTime(),
-                            rows.getString(6), ReservationStatus.valueOf(rows.getString(7)), rows.getString(8), rows.getString(9)));
+                            rows.getString(6), ReservationStatus.valueOf(rows.getString(7)), rows.getString(8),
+                            rows.getString(9), rows.getBoolean("maintenance_affected")));
                 }
             }
         }
