@@ -167,6 +167,24 @@ button.primary:disabled { -fx-opacity: 0.55; }
 .chart-bar { -fx-bar-fill: #2f8fa3; }
 .axis { -fx-tick-label-fill: #40566a; }
 .chart-plot-background { -fx-background-color: #f7fafc; }
+.statistics-scroll, .statistics-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+.rank-row { -fx-padding: 6 10; -fx-background-radius: 8; }
+.rank-row:hover, .rank-row:focused { -fx-background-color: #eaf4f7; }
+.rank-row:hover .rank-fill, .rank-row:focused .rank-fill { -fx-background-color: #136476; }
+.rank-unit { -fx-text-fill: #566b7d; -fx-padding: 0 10 0 0; }
+.rank-position {
+    -fx-min-width: 24;
+    -fx-text-fill: #526b7d;
+    -fx-font-weight: bold;
+}
+.rank-name { -fx-text-fill: #173653; -fx-font-weight: bold; }
+.rank-model { -fx-text-fill: #566b7d; -fx-font-size: 11px; }
+.rank-count { -fx-text-fill: #15596b; -fx-font-weight: bold; }
+.rank-track { -fx-background-color: #e8eff3; -fx-background-radius: 5; }
+.rank-fill { -fx-background-color: #2f8b9f; -fx-background-radius: 5; }
 
 /* ---------- 预约日历 ---------- */
 .calendar-header { -fx-font-size: 11px; -fx-text-fill: #566b7d; -fx-font-weight: bold; }
