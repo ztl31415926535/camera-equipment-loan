@@ -41,8 +41,12 @@
       <HBox spacing="16">
         <VBox spacing="5" minWidth="256" prefWidth="310" maxWidth="360" styleClass="replacement-asset">
           <Label fx:id="selectedName" text="尚未选择故障器材" wrapText="true" styleClass="replacement-asset-name"/>
-          <Label fx:id="selectedMeta" text="按类别、品牌或型号查找" wrapText="true" styleClass="muted"/>
-          <Button fx:id="pickEquipmentButton" text="选择器材" onAction="#pickEquipment" styleClass="ghost"/>
+          <Label fx:id="selectedMeta" visible="false" managed="false" wrapText="true" styleClass="muted"/>
+          <HBox spacing="8">
+            <Button fx:id="pickEquipmentButton" text="选择器材" onAction="#pickEquipment" styleClass="ghost"/>
+            <Button fx:id="clearEquipmentButton" text="取消选择" onAction="#clearEquipment"
+                    visible="false" managed="false" styleClass="ghost"/>
+          </HBox>
         </VBox>
         <VBox spacing="6" minWidth="0" HBox.hgrow="ALWAYS">
           <Label text="故障原因" styleClass="field-label"/>

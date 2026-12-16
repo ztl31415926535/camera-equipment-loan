@@ -48,7 +48,7 @@ public class ReplacementController implements AutoCloseable {
         }
     }
 
-    @FXML private Button pickEquipmentButton, refreshButton, historyButton, reportFaultButton;
+    @FXML private Button pickEquipmentButton, clearEquipmentButton, refreshButton, historyButton, reportFaultButton;
     @FXML private TextArea reason;
     @FXML private Label selectedName, selectedMeta, result, impactSummary, candidateHint;
     @FXML private HBox workflowStepOne, workflowStepTwo, workflowStepThree;
@@ -141,6 +141,20 @@ public class ReplacementController implements AutoCloseable {
     }
 
     @FXML
+    private void clearEquipment() {
+        if (busy || selected == null || reportedForSelection) return;
+        selected = null;
+        previewReady = false;
+        affected = List.of();
+        impactFilter.setValue(ImpactFilter.ALL);
+        filterAffected();
+        updateEquipmentSummary();
+        result.setText("选择器材后，可预览受影响的预约。");
+        updateWorkflow(1);
+        updateActions();
+    }
+
+    @FXML
     private void refresh() {
         if (selected == null) return;
         result.setText("正在核对受影响的预约…");
@@ -171,6 +185,13 @@ public class ReplacementController implements AutoCloseable {
     }
 
     private void updateEquipmentSummary() {
+        selectedMeta.setVisible(selected != null);
+        selectedMeta.setManaged(selected != null);
+        if (selected == null) {
+            selectedName.setText("尚未选择故障器材");
+            selectedMeta.setText("");
+            return;
+        }
         selectedName.setText(selected.name());
         selectedMeta.setText(selected.assetCode() + " · " + selected.modelCode() + " · " + selected.statusText());
     }
@@ -293,6 +314,10 @@ public class ReplacementController implements AutoCloseable {
 
     private void updateActions() {
         pickEquipmentButton.setDisable(busy);
+        boolean canClear = selected != null && !reportedForSelection;
+        clearEquipmentButton.setVisible(canClear);
+        clearEquipmentButton.setManaged(canClear);
+        clearEquipmentButton.setDisable(busy || !canClear);
         affectedReservations.setDisable(busy);
         candidates.setDisable(busy);
         reason.setDisable(busy);
