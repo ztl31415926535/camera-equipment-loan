@@ -14,7 +14,7 @@
       <Label text="学院器材服务" styleClass="brand-foot"/>
     </VBox>
     <StackPane prefWidth="560" minWidth="500">
-      <VBox styleClass="login-card" maxWidth="380" maxHeight="-Infinity">
+      <VBox fx:id="loginCard" styleClass="login-card" maxWidth="380" maxHeight="-Infinity">
         <Label text="账号登录" styleClass="login-title"/>
         <Label text="请选择身份" styleClass="form-hint"/>
         <HBox spacing="10">

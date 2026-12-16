@@ -43,22 +43,33 @@
 
 /* ---------- 状态标签 ---------- */
 .pill {
-    -fx-padding: 2 10 2 10; -fx-background-radius: 999; -fx-font-size: 11px;
-    -fx-text-fill: white; -fx-font-weight: bold;
+    -fx-padding: 3 9; -fx-background-radius: 999; -fx-font-size: 12px;
+    -fx-background-color: -pill-surface;
+    -fx-text-fill: -pill-ink; -fx-font-weight: bold;
 }
-.pill-pending { -fx-background-color: #a86612; }
-.pill-approved { -fx-background-color: #1f628c; }
-.pill-checked-out { -fx-background-color: #8a4a12; }
-.pill-returned { -fx-background-color: #1f7a4d; }
-.pill-rejected { -fx-background-color: #8f2d26; }
-.pill-cancelled { -fx-background-color: #5b6b7a; }
-.pill-replacement { -fx-background-color: #6b3fa0; }
-.pill-available { -fx-background-color: #1f7a4d; }
-.pill-maintenance { -fx-background-color: #a86612; }
-.pill-retired { -fx-background-color: #5b6b7a; }
+.pill-pending, .pill-maintenance {
+    -pill-surface: #fff1d7; -pill-ink: #854900;
+}
+.pill-approved { -pill-surface: #e3effc; -pill-ink: #20598a; }
+.pill-checked-out { -pill-surface: #ffeadc; -pill-ink: #924016; }
+.pill-returned, .pill-available {
+    -pill-surface: #dbf4ed; -pill-ink: #096552;
+}
+.pill-rejected { -pill-surface: #ffe5e2; -pill-ink: #932d28; }
+.pill-cancelled, .pill-retired {
+    -pill-surface: #e7edf3; -pill-ink: #435970;
+}
+.pill-replacement { -pill-surface: #efe9ff; -pill-ink: #654194; }
+/* Selection is transient. Hover, focus and recycled cells keep the status palette. */
+.table-row-cell:selected .pill {
+    -fx-background-color: -pill-ink;
+    -fx-text-fill: white;
+}
 
 /* ---------- 表格与选中态 ---------- */
 .table-view .table-cell { -fx-text-fill: #173653; -fx-padding: 0 8 0 8; }
+.checkout-table .table-row-cell { -fx-cell-size: 50; }
+.checkout-table .table-cell { -fx-alignment: center-left; }
 .table-row-cell:selected .table-cell { -fx-text-fill: white; }
 .table-row-cell.overdue { -fx-background-color: #fdecea; }
 .table-row-cell.overdue .table-cell { -fx-text-fill: #8f2d26; }
@@ -67,7 +78,8 @@
 .table-view .placeholder .label { -fx-text-fill: #566b7d; }
 
 /* ---------- 详情 / 操作 ---------- */
-.detail-grid { -fx-hgap: 18; -fx-vgap: 8; }
+.detail-scroll, .detail-scroll > .viewport { -fx-background-color: transparent; -fx-padding: 0; }
+.detail-grid { -fx-hgap: 12; -fx-vgap: 6; }
 .detail-key { -fx-text-fill: #566b7d; -fx-font-size: 12px; }
 .detail-value { -fx-text-fill: #173653; -fx-font-size: 13px; }
 .detail-long { -fx-text-fill: #173653; -fx-font-size: 13px; -fx-wrap-text: true; }

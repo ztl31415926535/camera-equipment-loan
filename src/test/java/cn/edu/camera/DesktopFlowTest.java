@@ -55,6 +55,20 @@ class DesktopFlowTest {
         assertTrue(fx(() -> ((TextArea)node("purpose")).getText().isEmpty() && node("submitButton").isDisabled()));
     }
     private void click(String id) throws Exception {fx(()->{((Button)node(id)).fire();return null;});}
+    private void assertCheckoutActions(boolean showNote, String... buttons) throws Exception {
+        var expected = java.util.Set.of(buttons);
+        fx(() -> {
+            for (String id : java.util.List.of("approveButton", "rejectButton", "checkoutButton", "returnButton")) {
+                var button = node(id);
+                assertEquals(expected.contains(id), button.isVisible(), id);
+                assertEquals(button.isVisible(), button.isManaged(), id);
+            }
+            assertEquals(!expected.isEmpty(), node("actionArea").isVisible());
+            assertEquals(showNote, node("note").isVisible());
+            assertEquals(showNote, node("note").isManaged());
+            return null;
+        });
+    }
     private void snapshot(String name) throws Exception {
         fx(()->{
             var root=(bookingPopup()==null?stage:bookingPopup()).getScene().getRoot();root.applyCss();root.layout();var image=root.snapshot(null,null);
@@ -156,11 +170,18 @@ class DesktopFlowTest {
                 logout();login("admin_demo","Admin@123");
                 waitFor(()->((TableView<?>)node("equipmentTable")).getItems().size()==3);snapshot("03-equipment"); click("statisticsButton");waitFor(()->!node("refreshButton").isDisabled());assertEquals("3",fx(()->((Label)node("metricEquipment")).getText()),fx(()->((Label)node("feedback")).getText()));snapshot("07-statistics");
                 click("checkoutNavButton");waitFor(()->((TableView<?>)node("reservations")).getItems().size()==1);
-                fx(()->{((TableView<?>)node("reservations")).getSelectionModel().selectFirst();return null;});click("approveButton");
-                waitFor(()->!node("checkoutButton").isDisabled());click("checkoutButton");
+                assertCheckoutActions(false);
+                fx(()->{((TableView<?>)node("reservations")).getSelectionModel().selectFirst();return null;});
+                assertCheckoutActions(true, "approveButton", "rejectButton");
+                click("approveButton");
+                waitFor(()->!node("checkoutButton").isDisabled());
+                assertCheckoutActions(false, "checkoutButton");
+                click("checkoutButton");
                 waitFor(()->!node("returnButton").isDisabled());
+                assertCheckoutActions(true, "returnButton");
                 fx(()->{((TextArea)node("note")).setText("电池、存储卡、充电器齐全");return null;});click("returnButton");
                 waitFor(()->((TableView<CheckoutReservation>)node("reservations")).getItems().getFirst().status().name().equals("RETURNED"));snapshot("04-checkout");
+                assertCheckoutActions(false);
                 click("replacementNavButton");waitFor(()->((ComboBox<?>)node("faultyEquipment")).getItems().size()==3);snapshot("05-replacement");
                 logout();login("student_demo","Student@123");click("myBookingsButton"); waitFor(()->!node("refreshButton").isDisabled()); fx(()->{((ComboBox<cn.edu.camera.booking.StudentFilters.Scope>)node("scope")).setValue(cn.edu.camera.booking.StudentFilters.Scope.ALL);return null;}); waitFor(()->((TableView<?>)node("bookings")).getItems().size()==1);
                 assertEquals("RETURNED",fx(()->((TableView<BookingRecord>)node("bookings")).getItems().getFirst().status().name()));

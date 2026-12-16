@@ -3,6 +3,7 @@ package cn.edu.camera.booking;
 import cn.edu.camera.model.ReservationStatus;
 import cn.edu.camera.replacement.EquipmentItem;
 import cn.edu.camera.replacement.ReplacementService;
+import cn.edu.camera.ui.UiMotion;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.List;
@@ -75,6 +76,7 @@ public class MyBookingsController extends StudentPageController {
             if (previous != null) bookings.getItems().stream().filter(b -> b.id() == previous.id()).findFirst()
                     .ifPresent(b -> bookings.getSelectionModel().select(b));
             message(text, false);
+            if (completedAction) UiMotion.playSuccessFocus(result);
         }, completedAction ? text + " 但列表刷新失败，请再次刷新查看。" : "个人预约读取失败。");
     }
 

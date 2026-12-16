@@ -2,6 +2,7 @@ package cn.edu.camera.auth;
 
 import cn.edu.camera.CameraLoanApp;
 import cn.edu.camera.common.BackgroundTasks;
+import cn.edu.camera.ui.UiMotion;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 import javafx.fxml.FXML;
@@ -11,6 +12,7 @@ import javafx.stage.Stage;
 
 /** 身份入口：学生登录/注册，管理员固定账号仅密码登录。 */
 public class LoginController {
+    @FXML private VBox loginCard;
     @FXML private ToggleButton roleStudent;
     @FXML private ToggleButton roleAdmin;
     @FXML private VBox studentFields;
@@ -31,6 +33,7 @@ public class LoginController {
     private boolean busy;
 
     @FXML private void initialize() {
+        UiMotion.playLoginIntro(loginCard);
         roleStudent.setToggleGroup(roles);
         roleAdmin.setToggleGroup(roles);
         roles.selectedToggleProperty().addListener((observer, previous, current) -> {

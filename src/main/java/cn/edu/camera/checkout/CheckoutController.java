@@ -4,6 +4,7 @@ import cn.edu.camera.auth.UserSession;
 import cn.edu.camera.common.BackgroundTasks;
 import cn.edu.camera.model.EquipmentStatus;
 import cn.edu.camera.model.ReservationStatus;
+import cn.edu.camera.ui.UiMotion;
 import java.io.File;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -11,15 +12,17 @@ import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
-import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.animation.FadeTransition;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
 import javafx.fxml.FXML;
+import javafx.scene.Node;
 import javafx.scene.control.*;
-import javafx.scene.layout.GridPane;
+import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
+import javafx.util.Duration;
 
 /** 审批、领用、归还：单条操作 + 当前筛选导出 CSV。 */
 public class CheckoutController {
@@ -66,7 +69,10 @@ public class CheckoutController {
     @FXML private Button exportButton;
     @FXML private Label feedback;
     @FXML private Label detailTitle;
-    @FXML private GridPane detailGrid;
+    @FXML private Label selectionHint;
+    @FXML private ScrollPane detailScroll;
+    @FXML private VBox reviewHistory, returnHistory, actionArea;
+    private final FadeTransition revealActions = new FadeTransition(Duration.millis(120));
     @FXML private Label detailStudent;
     @FXML private Label detailEquipment;
     @FXML private Label detailTime;
@@ -112,7 +118,7 @@ public class CheckoutController {
                 CheckoutReservation row = empty ? null : getTableRow().getItem();
                 setText(null);
                 setGraphic(row == null ? null : pill(row.equipmentStatus().label(),
-                        "pill-" + row.equipmentStatus().name().toLowerCase()));
+                        "pill-" + row.equipmentStatus().name().toLowerCase(java.util.Locale.ROOT)));
             }
         });
         reservations.setRowFactory(view -> new TableRow<>() {
@@ -125,6 +131,10 @@ public class CheckoutController {
         reservations.setItems(filtered);
         reservations.getSelectionModel().selectedItemProperty()
                 .addListener((observer, previous, current) -> showDetail(current));
+        revealActions.setNode(actionArea);
+        revealActions.setFromValue(0.45);
+        revealActions.setToValue(1);
+        showDetail(null);
         refresh();
     }
 
@@ -149,11 +159,12 @@ public class CheckoutController {
     }
 
     private void wires() {
+        reservations.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         idColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(Long.toString(c.getValue().id())));
         studentColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().studentName()));
         equipmentColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().equipmentLabel()));
         timeColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(
-                time(c.getValue().start()) + " → " + time(c.getValue().end())));
+                time(c.getValue().start()) + "\n" + time(c.getValue().end())));
         overdueColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().overdue() ? "是" : "否"));
         overdueColumn.setCellFactory(column -> new TableCell<>() {
             @Override protected void updateItem(String value, boolean empty) {
@@ -177,6 +188,7 @@ public class CheckoutController {
             updateMetrics();
             applyFilter();
             feedback.setText(message.isBlank() ? "共 " + data.size() + " 条记录。" : message);
+            if (!message.isBlank()) UiMotion.playSuccessFocus(feedback);
         }, "刷新失败：");
     }
 
@@ -211,6 +223,11 @@ public class CheckoutController {
 
     private void showDetail(CheckoutReservation row) {
         boolean has = row != null;
+        show(selectionHint, !has);
+        show(detailScroll, has);
+        detailScroll.setVvalue(0);
+        show(reviewHistory, has && row.reviewNote() != null && !row.reviewNote().isBlank());
+        show(returnHistory, has && row.returnNote() != null && !row.returnNote().isBlank());
         detailTitle.setText(has ? "预约 #" + row.id() : "未选择预约");
         detailStudent.setText(has ? row.studentName() : "—");
         detailEquipment.setText(has ? row.equipmentLabel() + "（" + row.modelCode() + "）" : "—");
@@ -223,40 +240,45 @@ public class CheckoutController {
         detailReviewNote.setText(has ? orDash(row.reviewNote()) : "—");
         detailReturnNote.setText(has ? orDash(row.returnNote()) : "—");
         note.setText("");
-        if (!has) {
-            noteLabel.setText("操作备注");
-            note.setPromptText("审批备注可选；归还验收结果必填。");
-            noteHint.setText("");
-        } else if (row.status() == ReservationStatus.PENDING) {
-            noteLabel.setText("审批备注（可选，最多 500 字）");
-            note.setPromptText("可选");
-            noteHint.setText("冲突或器材异常时不能批准。");
-        } else if (row.status() == ReservationStatus.CHECKED_OUT) {
-            noteLabel.setText("归还验收结果（必填，最多 1000 字）");
-            note.setPromptText("必填");
-            noteHint.setText("");
-        } else {
-            noteLabel.setText("操作备注");
-            note.setPromptText("当前状态无需填写备注。");
-            noteHint.setText(switch (row.status()) {
-                case APPROVED -> "器材有故障请先到故障与换机页处理。";
-                case REPLACEMENT_REQUIRED -> "该预约等待换机。";
-                case RETURNED, REJECTED, CANCELLED -> "该记录已结束。";
-                default -> "";
-            });
-        }
-        updateButtons();
+        updateActions(row);
+        revealActions.stop();
+        actionArea.setOpacity(1);
+        if (actionArea.isVisible() && UiMotion.enabled()) revealActions.playFromStart();
     }
 
-    private void updateButtons() {
-        CheckoutReservation row = selected();
-        boolean pending = row != null && row.status() == ReservationStatus.PENDING && !busy;
-        boolean approved = row != null && row.status() == ReservationStatus.APPROVED && !busy;
-        boolean checkedOut = row != null && row.status() == ReservationStatus.CHECKED_OUT && !busy;
-        approveButton.setDisable(!pending);
-        rejectButton.setDisable(!pending);
-        checkoutButton.setDisable(!approved);
-        returnButton.setDisable(!checkedOut);
+    private void updateActions(CheckoutReservation row) {
+        ReservationStatus status = row == null ? null : row.status();
+        boolean pending = status == ReservationStatus.PENDING;
+        boolean approved = status == ReservationStatus.APPROVED;
+        boolean checkedOut = status == ReservationStatus.CHECKED_OUT;
+        // Only reflect known constraints. The service still checks conflicts in its transaction.
+        boolean ended = row != null && !row.end().isAfter(LocalDateTime.now());
+        boolean available = row != null && row.equipmentStatus() == EquipmentStatus.AVAILABLE && !ended;
+        String hint = "";
+        if (pending || approved) {
+            if (ended) hint = "借用时段已结束。";
+            else if (!available)
+                hint = "器材" + row.equipmentStatusText() + "，暂不能" + (pending ? "批准" : "领用") + "。";
+        } else if (status == ReservationStatus.REPLACEMENT_REQUIRED) {
+            hint = "等待学生确认替代器材。";
+        }
+        noteHint.setText(hint);
+        show(noteHint, !hint.isEmpty());
+        show(approveButton, pending && available);
+        show(rejectButton, pending);
+        show(checkoutButton, approved && available);
+        show(returnButton, checkedOut);
+        show(actionArea, pending || checkedOut || (approved && available));
+        show(noteLabel, pending || checkedOut);
+        show(note, pending || checkedOut);
+        noteLabel.setText(checkedOut ? "归还验收（必填，最多 1000 字）" : "审批备注（可选，最多 500 字）");
+        note.setPromptText(checkedOut ? "填写器材状况和配件核对结果" : "拒绝申请时建议说明原因");
+    }
+
+    private static void show(Node node, boolean visible) {
+        node.setVisible(visible);
+        node.setManaged(visible);
+        if (node instanceof Button) node.setDisable(!visible);
     }
 
     @FXML private void approve() {
@@ -325,8 +347,8 @@ public class CheckoutController {
         refreshButton.setDisable(value);
         exportButton.setDisable(value || filtered.isEmpty());
         reservations.setDisable(value);
-        note.setDisable(value);
-        updateButtons();
+        // Keep the current controls in place while the database request is pending.
+        actionArea.setDisable(value);
     }
 
     private CheckoutReservation selected() {

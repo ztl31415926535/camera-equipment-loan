@@ -14,6 +14,7 @@ import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.ButtonBase;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Region;
@@ -63,12 +64,17 @@ public final class UiMotion {
             button.addEventHandler(MouseEvent.MOUSE_EXITED,
                     event -> animateScale(button, 1.0, 105));
         }
-        if (node instanceof Parent parent) {
+        // ScrollPane's skin may not have attached its content when FXML is loaded.
+        if (node instanceof ScrollPane scroll) {
+            installRecursively(scroll.getContent());
+        } else if (node instanceof Parent parent) {
             parent.getChildrenUnmodifiable().forEach(UiMotion::installRecursively);
         }
     }
 
     public static void playLoginIntro(Node card) {
+        if (!enabled()) return;
+        card.setOpacity(0);
         Platform.runLater(() -> {
             reset(card);
             if (!enabled()) {
@@ -229,6 +235,8 @@ public final class UiMotion {
             if (host == null || anchor.getScene() == null) {
                 return;
             }
+            host.applyCss();
+            host.layout();
             Object previousAnimation = anchor.getProperties().remove(SUCCESS_ANIMATION);
             if (previousAnimation instanceof Animation animation) {
                 animation.stop();
