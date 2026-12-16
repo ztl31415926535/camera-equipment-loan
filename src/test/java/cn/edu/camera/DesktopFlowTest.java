@@ -168,7 +168,12 @@ class DesktopFlowTest {
                     return null;}); choosePeriod();click("submitButton");
                 waitFor(()->bookingPopup()==null && ((Label)node("result")).getText().contains("已提交"));assertNull(fx(()->node("purpose")));assertNull(fx(()->((TableView<?>)node("equipmentTable")).getSelectionModel().getSelectedItem()));snapshot("02-booking"); click("myBookingsButton"); waitFor(()->((TableView<?>)node("bookings")).getItems().size()==1);
                 logout();login("admin_demo","Admin@123");
-                waitFor(()->((TableView<?>)node("equipmentTable")).getItems().size()==3);snapshot("03-equipment"); click("statisticsButton");waitFor(()->!node("refreshButton").isDisabled());assertEquals("3",fx(()->((Label)node("metricEquipment")).getText()),fx(()->((Label)node("feedback")).getText()));snapshot("07-statistics");
+                waitFor(()->((TableView<?>)node("equipmentTable")).getItems().size()==3);
+                snapshot("03-equipment");
+                click("statisticsButton");
+                waitFor(()->!node("refreshButton").isDisabled()
+                        && "3".equals(((Label)node("metricEquipment")).getText()));
+                snapshot("07-statistics");
                 click("checkoutNavButton");waitFor(()->((TableView<?>)node("reservations")).getItems().size()==1);
                 assertCheckoutActions(false);
                 fx(()->{((TableView<?>)node("reservations")).getSelectionModel().selectFirst();return null;});

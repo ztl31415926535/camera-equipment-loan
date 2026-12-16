@@ -1,6 +1,9 @@
 package cn.edu.camera.stats;
 
+import cn.edu.camera.auth.AuthService;
+import cn.edu.camera.auth.UserSession;
 import cn.edu.camera.common.Database;
+import cn.edu.camera.equipment.Equipment;
 import cn.edu.camera.model.EquipmentStatus;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -9,6 +12,7 @@ import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /** 管理统计页的只读查询：类别/状态占比、热门器材、故障概览。 */
 public final class StatisticsService {
@@ -23,7 +27,8 @@ public final class StatisticsService {
                  GROUP BY e.name,e.model_code,e.category,e.brand
             )
             SELECT t.name,t.model_code,t.category,t.borrow_count,
-                   MIN(CASE WHEN a.status='AVAILABLE' THEN a.id END) AS id
+                   MIN(CASE WHEN a.status='AVAILABLE' THEN a.id END) AS id,
+                   COALESCE(MIN(CASE WHEN a.status='AVAILABLE' THEN a.id END), MIN(a.id)) AS detail_id
             FROM totals t JOIN equipment a ON a.name=t.name AND a.model_code=t.model_code
                 AND a.category=t.category AND a.brand=t.brand
             GROUP BY t.name,t.model_code,t.category,t.brand,t.borrow_count
@@ -31,7 +36,12 @@ public final class StatisticsService {
 
     public record CategorySlice(String label, long count) {}
     public record StatusSlice(EquipmentStatus status, long count) { public String label() { return status.label(); } }
-    public record EquipmentRank(long equipmentId, String model, String name, String category, long count) {}
+    public record EquipmentRank(long equipmentId, String model, String name, String category, long count,
+                                long detailEquipmentId) {
+        public EquipmentRank(long equipmentId, String model, String name, String category, long count) {
+            this(equipmentId, model, name, category, count, equipmentId);
+        }
+    }
     public record Snapshot(List<CategorySlice> categories, List<StatusSlice> statuses,
                            List<EquipmentRank> topEquipment, long equipmentTotal, long borrowTotal,
                            long faultTotal, long maintenanceTotal) {
@@ -106,11 +116,36 @@ public final class StatisticsService {
                 while (result.next()) {
                     rows.add(new EquipmentRank(result.getLong("id"), result.getString("model_code"),
                             result.getString("name"), result.getString("category"),
-                            result.getLong("borrow_count")));
+                            result.getLong("borrow_count"), result.getLong("detail_id")));
                 }
             }
         }
         return rows;
+    }
+
+    Optional<Equipment> rankedAsset(EquipmentRank rank, UserSession viewer) throws SQLException {
+        try (Connection connection = Database.openConnection()) {
+            AuthService.requireRole(connection, viewer.username(), viewer.role());
+            try (var query = connection.prepareStatement("""
+                    SELECT id, asset_code, name, category, model_code, status, notes, created_at, brand
+                    FROM equipment WHERE id=? AND name=? AND model_code=? AND category=?
+                    """)) {
+                query.setLong(1, rank.detailEquipmentId());
+                query.setString(2, rank.name());
+                query.setString(3, rank.model());
+                query.setString(4, rank.category());
+                try (var row = query.executeQuery()) {
+                    if (!row.next()) return Optional.empty();
+                    var status = EquipmentStatus.valueOf(row.getString("status"));
+                    var created = row.getTimestamp("created_at");
+                    return Optional.of(new Equipment(row.getLong("id"), row.getString("asset_code"),
+                            row.getString("name"), row.getString("category"), row.getString("model_code"), status,
+                            viewer.isAdmin() || status == EquipmentStatus.AVAILABLE ? row.getString("notes") : "",
+                            viewer.isAdmin() && created != null ? created.toLocalDateTime() : null,
+                            row.getString("brand")));
+                }
+            }
+        }
     }
 
     private static long count(Connection connection, String sql) throws SQLException {

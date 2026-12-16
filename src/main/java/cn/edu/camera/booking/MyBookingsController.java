@@ -10,6 +10,7 @@ import java.util.List;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
+import javafx.scene.layout.HBox;
 import javafx.util.StringConverter;
 
 /** Member 2: only the authenticated student's applications and history. */
@@ -20,6 +21,7 @@ public class MyBookingsController extends StudentPageController {
     @FXML private TableView<BookingRecord> bookings;
     @FXML private TableColumn<BookingRecord, String> idColumn, equipmentColumn, startColumn, endColumn, returnedColumn, statusColumn;
     @FXML private Button cancelButton, replacementButton;
+    @FXML private HBox bookingActions;
     @FXML private Label recordCount, detail, reviewDetail, actionHint;
     private final ReplacementService replacements = new ReplacementService(user.username());
     private List<BookingRecord> records = List.of();
@@ -113,7 +115,7 @@ public class MyBookingsController extends StudentPageController {
 
     @FXML private void replaceEquipment() {
         var selected = bookings.getSelectionModel().getSelectedItem();
-        if (selected == null || selected.status() != ReservationStatus.REPLACEMENT_REQUIRED) return;
+        if (selected == null || !replaceable(selected)) return;
         execute(() -> new ReplacementOptions(replacements.originalEquipment(selected.id()), replacements.candidates(selected.id())), data -> {
             if (data.items().isEmpty()) {
                 message("暂时没有符合原时段的同型号替代器材。可稍后刷新，或联系管理员处理；也可取消申请。", true);
@@ -137,10 +139,19 @@ public class MyBookingsController extends StudentPageController {
         return item.status() == ReservationStatus.PENDING || item.status() == ReservationStatus.REPLACEMENT_REQUIRED;
     }
 
+    private boolean replaceable(BookingRecord item) {
+        return item.status() == ReservationStatus.REPLACEMENT_REQUIRED
+                && item.end().isAfter(java.time.LocalDateTime.now());
+    }
+
     private void updateSelection() {
         var item = bookings.getSelectionModel().getSelectedItem();
-        cancelButton.setDisable(busy || item == null || !cancellable(item));
-        replacementButton.setDisable(busy || item == null || item.status() != ReservationStatus.REPLACEMENT_REQUIRED);
+        boolean canCancel = item != null && cancellable(item);
+        boolean canReplace = item != null && replaceable(item);
+        showAction(cancelButton, canCancel);
+        showAction(replacementButton, canReplace);
+        bookingActions.setVisible(canCancel || canReplace);
+        bookingActions.setManaged(bookingActions.isVisible());
         if (item == null) {
             detail.setText("预约详情");
             reviewDetail.setText("审批意见：—");
@@ -157,11 +168,19 @@ public class MyBookingsController extends StudentPageController {
             case PENDING -> "申请已提交，正在等待审批。如不再需要，可取消申请。";
             case APPROVED -> "申请已批准，请按约定时间联系管理员领用。";
             case CHECKED_OUT -> "器材已领用，请按时归还；如遇故障请联系管理员。";
-            case REPLACEMENT_REQUIRED -> "原器材发生故障，请选择替代器材并确认；原借还时间保持不变。";
+            case REPLACEMENT_REQUIRED -> canReplace
+                    ? "原器材发生故障，请选择替代器材并确认。原借还时间保持不变。"
+                    : "原借还时段已结束，可取消这条待换机预约并重新申请。";
             case RETURNED -> "借还已完成。";
             case REJECTED -> "申请未通过，请查看审批意见后调整借用安排。";
             case CANCELLED -> "申请已取消，记录保留供查询。";
         });
+    }
+
+    private void showAction(Button button, boolean allowed) {
+        button.setVisible(allowed);
+        button.setManaged(allowed);
+        button.setDisable(busy || !allowed);
     }
 
     private static String note(String value) { return value == null || value.isBlank() ? "暂无" : value; }

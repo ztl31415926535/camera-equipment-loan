@@ -44,10 +44,16 @@ class SystemIntegrationTest {
             student.cancel(pending);
             assertTrue(student.pendingMaintenance().isEmpty());
             try (var connection = db.open()) {
-                var ranks = new cn.edu.camera.stats.StatisticsService().topEquipment(connection, null);
+                var stats = new cn.edu.camera.stats.StatisticsService();
+                var ranks = stats.topEquipment(connection, null);
                 assertEquals(1, ranks.size());
                 assertEquals(3, ranks.getFirst().count());
                 assertEquals(b, ranks.getFirst().equipmentId());
+                assertEquals(b, ranks.getFirst().detailEquipmentId());
+                replacement(db, "admin_demo").reportFault(b, "备用相机维修");
+                var unavailable = stats.topEquipment(connection, null).getFirst();
+                assertEquals(0, unavailable.equipmentId());
+                assertEquals(Math.min(a, b), unavailable.detailEquipmentId());
             }
         }
     }

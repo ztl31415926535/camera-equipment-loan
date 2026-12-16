@@ -172,6 +172,7 @@ button.primary:disabled { -fx-opacity: 0.55; }
     -fx-padding: 0;
 }
 .rank-row { -fx-padding: 6 10; -fx-background-radius: 8; }
+.rank-interactive { -fx-cursor: hand; }
 .rank-row:hover, .rank-row:focused { -fx-background-color: #eaf4f7; }
 .rank-row:hover .rank-fill, .rank-row:focused .rank-fill { -fx-background-color: #136476; }
 .rank-unit { -fx-text-fill: #566b7d; -fx-padding: 0 10 0 0; }

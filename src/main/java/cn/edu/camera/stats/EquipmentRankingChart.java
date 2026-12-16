@@ -4,6 +4,8 @@ import cn.edu.camera.ui.UiMotion;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
+import javafx.animation.PauseTransition;
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
@@ -13,6 +15,8 @@ import javafx.beans.property.SimpleDoubleProperty;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -20,8 +24,8 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
 
-/** 管理端借用榜：用现有排行榜的排序和次数生成横向柱。 */
-final class EquipmentRankingChart extends VBox {
+/** 供学生端和管理端共用的横向借用榜。 */
+public final class EquipmentRankingChart extends VBox {
     private static final Interpolator EASE_OUT = Interpolator.SPLINE(.16, 1, .3, 1);
 
     private final VBox rows = new VBox(3);
@@ -29,8 +33,11 @@ final class EquipmentRankingChart extends VBox {
     private final Map<StatisticsService.EquipmentRank, DoubleProperty> widths = new HashMap<>();
     private List<StatisticsService.EquipmentRank> items = List.of();
     private Timeline animation;
+    private final PauseTransition pendingBooking = new PauseTransition();
+    private Consumer<StatisticsService.EquipmentRank> openDetails;
+    private Consumer<StatisticsService.EquipmentRank> openBooking;
 
-    EquipmentRankingChart() {
+    public EquipmentRankingChart() {
         getStyleClass().addAll("card", "equipment-ranking");
         setSpacing(10);
         var title = new Label("热门器材 TOP" + StatisticsService.TOP);
@@ -43,6 +50,7 @@ final class EquipmentRankingChart extends VBox {
         getChildren().addAll(heading, rows);
         showEmpty();
         sceneProperty().addListener((obs, old, current) -> {
+            if (current == null) pendingBooking.stop();
             if (current == null && animation != null) {
                 animation.stop();
                 animation = null;
@@ -50,7 +58,18 @@ final class EquipmentRankingChart extends VBox {
         });
     }
 
-    void setItems(List<StatisticsService.EquipmentRank> ranks, boolean replayEntrance) {
+    public void setOnOpenDetails(Consumer<StatisticsService.EquipmentRank> handler) {
+        openDetails = handler;
+    }
+
+    public void setOnOpenBooking(Consumer<StatisticsService.EquipmentRank> handler) {
+        openBooking = handler;
+        Object interval = java.awt.Toolkit.getDefaultToolkit().getDesktopProperty("awt.multiClickInterval");
+        pendingBooking.setDuration(Duration.millis(interval instanceof Number ms ? ms.doubleValue() + 15 : 515));
+    }
+
+    public void setItems(List<StatisticsService.EquipmentRank> ranks, boolean replayEntrance) {
+        pendingBooking.stop();
         if (!replayEntrance && items.equals(ranks)) return;
         if (animation != null) {
             animation.stop();
@@ -101,13 +120,13 @@ final class EquipmentRankingChart extends VBox {
         rows.getChildren().setAll(empty);
     }
 
-    private static HBox barRow(int position, StatisticsService.EquipmentRank rank, DoubleProperty extent) {
+    private HBox barRow(int position, StatisticsService.EquipmentRank rank, DoubleProperty extent) {
         var number = new Label(Integer.toString(position));
         number.getStyleClass().add("rank-position");
         var name = new Label(rank.name());
         name.getStyleClass().add("rank-name");
         name.setMinWidth(0);
-        var model = new Label(rank.model());
+        var model = new Label(rank.model() + (openBooking != null && rank.equipmentId() == 0 ? " · 暂无可借" : ""));
         model.getStyleClass().add("rank-model");
         model.setMinWidth(0);
         var identity = new VBox(1, name, model);
@@ -137,9 +156,30 @@ final class EquipmentRankingChart extends VBox {
         row.getStyleClass().add("rank-row");
         row.setAlignment(Pos.CENTER_LEFT);
         row.setFocusTraversable(true);
+        row.getStyleClass().add("rank-interactive");
         String detail = rank.name() + " · " + rank.model() + " · 借用 " + rank.count() + " 次";
         row.setAccessibleText("第 " + position + " 名，" + detail);
-        Tooltip.install(row, new Tooltip(detail));
+        row.setAccessibleHelp(openBooking == null ? "按 Enter 查看详情" : "按 Enter 预约，按 Shift+Enter 查看详情");
+        Tooltip.install(row, new Tooltip(detail + "\n双击查看详情"));
+        row.setOnMouseClicked(event -> {
+            if (event.getButton() != MouseButton.PRIMARY) return;
+            pendingBooking.stop();
+            row.requestFocus();
+            if (event.getClickCount() == 2 && openDetails != null) {
+                openDetails.accept(rank);
+            } else if (event.getClickCount() == 1 && openBooking != null) {
+                // Wait for the desktop's double-click interval before opening the booking dialog.
+                pendingBooking.setOnFinished(done -> openBooking.accept(rank));
+                pendingBooking.playFromStart();
+            }
+        });
+        row.setOnKeyPressed(event -> {
+            if (event.getCode() != KeyCode.ENTER) return;
+            pendingBooking.stop();
+            if (!event.isShiftDown() && openBooking != null) openBooking.accept(rank);
+            else if (openDetails != null) openDetails.accept(rank);
+            event.consume();
+        });
         return row;
     }
 

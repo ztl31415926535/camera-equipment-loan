@@ -37,7 +37,13 @@ public class StatisticsController implements AutoCloseable {
     private Transition metricMotion;
 
     @FXML private void initialize() {
-        UserSession.current().requireAdmin();
+        var admin = UserSession.current();
+        admin.requireAdmin();
+        ranking.setOnOpenDetails(rank -> {
+            if (!closed && ranking.getScene() != null) {
+                RankingDetailsDialog.show(ranking.getScene().getWindow(), rank, admin);
+            }
+        });
         rangeAll.setToggleGroup(range);
         range30.setToggleGroup(range);
         rangeAll.setSelected(true);
