@@ -15,19 +15,17 @@ public class ReplacementRepository {
     public record UserAccess(long id, String role) {
     }
 
-    public List<EquipmentItem> equipment(Connection connection) throws SQLException {
-        var result = new ArrayList<EquipmentItem>();
+    public Optional<EquipmentItem> findReportableEquipment(Connection connection, long equipmentId) throws SQLException {
         try (var query = connection.prepareStatement("""
                 SELECT id, asset_code, name, model_code, status
                 FROM equipment
-                WHERE status <> 'RETIRED'
-                ORDER BY CASE status WHEN 'MAINTENANCE' THEN 0 ELSE 1 END, asset_code
-                """); var rows = query.executeQuery()) {
-            while (rows.next()) {
-                result.add(readEquipment(rows));
+                WHERE id=? AND status <> 'RETIRED'
+                """)) {
+            query.setLong(1, equipmentId);
+            try (var rows = query.executeQuery()) {
+                return rows.next() ? Optional.of(readEquipment(rows)) : Optional.empty();
             }
         }
-        return result;
     }
 
     public EquipmentItem lockEquipment(Connection connection, long equipmentId) throws SQLException {
@@ -46,13 +44,14 @@ public class ReplacementRepository {
     }
 
     /** Caller already holds the equipment lock. Persist fault and affected states atomically. */
-    public void reportFaultLocked(Connection c, long equipmentId, long operatorId, String reason) throws SQLException {
+    public int reportFaultLocked(Connection c, long equipmentId, long operatorId, String reason) throws SQLException {
         markMaintenance(c,equipmentId);
         lockApprovedReservations(c,equipmentId);
-        flagApprovedReservations(c,equipmentId);
+        int newlyWaiting = flagApprovedReservations(c,equipmentId);
         try(var q=c.prepareStatement("INSERT INTO fault_report(equipment_id,operator_id,reason) VALUES (?,?,?)")) {
             q.setLong(1,equipmentId);q.setLong(2,operatorId);q.setString(3,reason);q.executeUpdate();
         }
+        return newlyWaiting;
     }
 
     public String history(Connection c) throws SQLException {
@@ -125,7 +124,9 @@ public class ReplacementRepository {
                 FROM reservation r
                 JOIN app_user u ON u.id=r.student_id
                 JOIN equipment e ON e.id=r.equipment_id
-                WHERE r.equipment_id=? AND r.status='REPLACEMENT_REQUIRED'
+                WHERE r.equipment_id=?
+                      AND r.status IN ('PENDING','APPROVED','REPLACEMENT_REQUIRED')
+                      AND r.end_at > CURRENT_TIMESTAMP
                 ORDER BY r.start_at, r.id
                 """)) {
             query.setLong(1, equipmentId);

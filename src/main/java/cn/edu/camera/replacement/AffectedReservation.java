@@ -3,7 +3,7 @@ package cn.edu.camera.replacement;
 import cn.edu.camera.model.ReservationStatus;
 import java.time.LocalDateTime;
 
-/** Approved reservation that is waiting for a replacement device. */
+/** An active reservation for the selected equipment, with its current status. */
 public record AffectedReservation(long id, long studentId, String studentName,
                                   long oldEquipmentId, String oldAssetCode,
                                   String oldEquipmentName, String oldModelCode,

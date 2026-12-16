@@ -12,6 +12,7 @@ import javafx.animation.SequentialTransition;
 import javafx.animation.Timeline;
 import javafx.animation.TranslateTransition;
 import javafx.application.Platform;
+import javafx.beans.property.SimpleDoubleProperty;
 import javafx.geometry.Bounds;
 import javafx.scene.Group;
 import javafx.scene.Node;
@@ -206,11 +207,12 @@ public final class UiMotion {
         }
         int target = Math.max(1, Math.min(currentStep, steps.size()));
         Node stateHolder = steps.getFirst();
+        Integer previous = (Integer) stateHolder.getProperties().get(WORKFLOW_STEP);
+        if (enabled() && previous != null && previous == target) return;
         Object oldAnimation = stateHolder.getProperties().remove(WORKFLOW_ANIMATION);
         if (oldAnimation instanceof Animation animation) {
             animation.stop();
         }
-        Integer previous = (Integer) stateHolder.getProperties().get(WORKFLOW_STEP);
         stateHolder.getProperties().put(WORKFLOW_STEP, target);
 
         for (int index = 0; index < steps.size(); index++) {
@@ -231,7 +233,8 @@ public final class UiMotion {
             if (index + 1 < target) {
                 line.getStyleClass().add("workflow-line-complete");
             }
-            line.setScaleX(1);
+            line.setClip(null);
+            line.setVisible(index + 1 < target);
         }
 
         if (!enabled() || previous == null || previous == target) {
@@ -245,11 +248,13 @@ public final class UiMotion {
         SequentialTransition sequence = new SequentialTransition();
         for (int stepNumber = previous + 1; stepNumber <= target; stepNumber++) {
             Region line = lines.get(stepNumber - 2);
-            line.setScaleX(0);
-            ScaleTransition fill = new ScaleTransition(Duration.millis(95), line);
-            fill.setFromX(0);
-            fill.setToX(1);
-            fill.setInterpolator(Interpolator.EASE_BOTH);
+            var progress = new SimpleDoubleProperty(0);
+            var clip = new Rectangle();
+            clip.widthProperty().bind(line.widthProperty().multiply(progress));
+            clip.heightProperty().bind(line.heightProperty());
+            line.setClip(clip);
+            var fill = new Timeline(new KeyFrame(Duration.millis(200),
+                    new KeyValue(progress, 1, Interpolator.EASE_BOTH)));
 
             Node step = steps.get(stepNumber - 1);
             step.setOpacity(0.55);
@@ -265,7 +270,10 @@ public final class UiMotion {
             sequence.getChildren().addAll(fill, reveal);
         }
         stateHolder.getProperties().put(WORKFLOW_ANIMATION, sequence);
-        sequence.setOnFinished(event -> stateHolder.getProperties().remove(WORKFLOW_ANIMATION, sequence));
+        sequence.setOnFinished(event -> {
+            stateHolder.getProperties().remove(WORKFLOW_ANIMATION, sequence);
+            lines.forEach(line -> line.setClip(null));
+        });
         sequence.play();
     }
 

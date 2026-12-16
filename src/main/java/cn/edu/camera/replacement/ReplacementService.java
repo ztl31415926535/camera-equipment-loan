@@ -16,9 +16,11 @@ public class ReplacementService {
         Connection open() throws SQLException;
     }
 
-    public record PageData(List<EquipmentItem> equipment,
+    public record PageData(EquipmentItem equipment,
                            List<AffectedReservation> affected) {
     }
+
+    public record FaultReceipt(int newlyWaiting, long pendingAffected) {}
 
     private final String operatorUsername;
     private final ConnectionProvider connections;
@@ -35,17 +37,19 @@ public class ReplacementService {
         this.repository = Objects.requireNonNull(repository);
     }
 
-    public PageData load(Long equipmentId) throws SQLException {
+    public PageData load(long equipmentId) throws SQLException {
+        requirePositive(equipmentId, "器材编号无效。");
         try (var connection = connections.open()) {
             requireAdmin(connection);
-            return new PageData(repository.equipment(connection), equipmentId == null
-                    ? List.of() : repository.affected(connection, equipmentId));
+            var equipment = repository.findReportableEquipment(connection, equipmentId)
+                    .orElseThrow(() -> new IllegalArgumentException("器材已退役或不存在，请重新选择。"));
+            return new PageData(equipment, repository.affected(connection, equipmentId));
         }
     }
 
-    public PageData reportFault(long equipmentId, String reason) throws SQLException {
+    public FaultReceipt reportFault(long equipmentId, String reason) throws SQLException {
         requirePositive(equipmentId, "器材编号无效。");
-        requireReason(reason);
+        String faultReason = requireReason(reason);
         try (var connection = connections.open()) {
             connection.setAutoCommit(false);
             try {
@@ -54,14 +58,16 @@ public class ReplacementService {
                 if (equipment.status() == EquipmentStatus.RETIRED) {
                     throw new IllegalArgumentException("已退役器材不能登记换机。");
                 }
-                repository.reportFaultLocked(connection, equipmentId, adminId, reason.strip());
+                int newlyWaiting = repository.reportFaultLocked(connection, equipmentId, adminId, faultReason);
+                long pending = repository.affected(connection, equipmentId).stream()
+                        .filter(row -> row.status() == ReservationStatus.PENDING).count();
                 connection.commit();
+                return new FaultReceipt(newlyWaiting, pending);
             } catch (SQLException | RuntimeException ex) {
                 rollback(connection, ex);
                 throw ex;
             }
         }
-        return load(equipmentId);
     }
 
     public List<EquipmentItem> candidates(long reservationId) throws SQLException {

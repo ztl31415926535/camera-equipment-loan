@@ -43,35 +43,32 @@ class ReplacementIntegrationTest {
                 long oldId;
                 long newId;
                 long reservationId;
+                long pendingId;
+                long alreadyWaitingId;
+                long expiredId;
                 try (var connection = connections.open()) {
                     oldId = id(connection, "SELECT id FROM equipment WHERE asset_code='CAM-01'");
                     newId = id(connection, "SELECT id FROM equipment WHERE asset_code='CAM-02'");
                     long studentId = id(connection, "SELECT id FROM app_user WHERE username='student_demo'");
                     LocalDateTime start = LocalDateTime.now().plusDays(2).withHour(10)
                             .withMinute(0).withSecond(0).withNano(0);
-                    try (var insert = connection.prepareStatement("""
-                            INSERT INTO reservation
-                                (student_id,equipment_id,start_at,end_at,purpose,status)
-                            VALUES (?,?,?,?,?,'APPROVED')
-                            """, java.sql.Statement.RETURN_GENERATED_KEYS)) {
-                        insert.setLong(1, studentId);
-                        insert.setLong(2, oldId);
-                        insert.setTimestamp(3, java.sql.Timestamp.valueOf(start));
-                        insert.setTimestamp(4, java.sql.Timestamp.valueOf(start.plusHours(2)));
-                        insert.setString(5, "换机集成测试");
-                        insert.executeUpdate();
-                        try (var keys = insert.getGeneratedKeys()) {
-                            assertTrue(keys.next());
-                            reservationId = keys.getLong(1);
-                        }
-                    }
+                    reservationId = reservation(connection, studentId, oldId, start, "APPROVED");
+                    pendingId = reservation(connection, studentId, oldId, start.plusDays(1), "PENDING");
+                    alreadyWaitingId = reservation(connection, studentId, oldId, start.plusDays(2), "REPLACEMENT_REQUIRED");
+                    expiredId = reservation(connection, studentId, oldId, start.minusDays(4), "APPROVED");
                 }
 
                 var service = new ReplacementService("admin_demo", connections,
                         new ReplacementRepository());
-                var page = service.reportFault(oldId, "镜头无法对焦");
-                assertEquals(1, page.affected().size());
-                assertEquals(reservationId, page.affected().getFirst().id());
+                var preview = service.load(oldId);
+                assertEquals(java.util.List.of(reservationId, pendingId, alreadyWaitingId),
+                        preview.affected().stream().map(AffectedReservation::id).toList());
+                var receipt = service.reportFault(oldId, "镜头无法对焦");
+                assertEquals(1, receipt.newlyWaiting());
+                assertEquals(1, receipt.pendingAffected());
+                var page = service.load(oldId);
+                assertEquals(java.util.List.of("REPLACEMENT_REQUIRED", "PENDING", "REPLACEMENT_REQUIRED"),
+                        page.affected().stream().map(row -> row.status().name()).toList());
                 assertEquals(newId, service.candidates(reservationId).getFirst().id());
                 new ReplacementService("student_demo", connections, new ReplacementRepository()).replace(reservationId, oldId, newId, "学生确认换机");
 
@@ -80,6 +77,8 @@ class ReplacementIntegrationTest {
                             "SELECT status FROM equipment WHERE id=" + oldId));
                     assertEquals("APPROVED", text(connection,
                             "SELECT status FROM reservation WHERE id=" + reservationId));
+                    assertEquals("APPROVED", text(connection,
+                            "SELECT status FROM reservation WHERE id=" + expiredId));
                     assertEquals(newId, id(connection,
                             "SELECT equipment_id FROM reservation WHERE id=" + reservationId));
                     assertEquals(1, id(connection,
@@ -90,6 +89,26 @@ class ReplacementIntegrationTest {
                 try (var statement = admin.createStatement()) {
                     statement.execute("DROP DATABASE IF EXISTS " + database);
                 }
+            }
+        }
+    }
+
+    private static long reservation(java.sql.Connection connection, long studentId, long equipmentId,
+                                    LocalDateTime start, String status) throws Exception {
+        try (var insert = connection.prepareStatement("""
+                INSERT INTO reservation (student_id,equipment_id,start_at,end_at,purpose,status)
+                VALUES (?,?,?,?,?,?)
+                """, java.sql.Statement.RETURN_GENERATED_KEYS)) {
+            insert.setLong(1, studentId);
+            insert.setLong(2, equipmentId);
+            insert.setTimestamp(3, java.sql.Timestamp.valueOf(start));
+            insert.setTimestamp(4, java.sql.Timestamp.valueOf(start.plusHours(2)));
+            insert.setString(5, "换机集成测试");
+            insert.setString(6, status);
+            insert.executeUpdate();
+            try (var keys = insert.getGeneratedKeys()) {
+                assertTrue(keys.next());
+                return keys.getLong(1);
             }
         }
     }

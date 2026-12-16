@@ -31,6 +31,15 @@ class DesktopFlowTest {
                 .filter(w -> w instanceof Stage s && s.getOwner() == stage && "bookingForm".equals(s.getScene().getRoot().getId()))
                 .map(Stage.class::cast).findFirst().orElse(null);
     }
+    private DialogPane faultPicker() {
+        return javafx.stage.Window.getWindows().stream()
+                .filter(w -> w.isShowing() && w.getScene() != null)
+                .map(w -> w.getScene().getRoot())
+                .filter(root -> root instanceof DialogPane && root.lookup("#faultPickerTable") != null)
+                .map(DialogPane.class::cast)
+                .findFirst().orElse(null);
+    }
+
     private <T extends javafx.scene.Node> T node(String id) {
         var dialog = bookingPopup();
         var scene = (dialog == null ? stage : dialog).getScene();
@@ -161,7 +170,9 @@ class DesktopFlowTest {
                 waitFor(()->!node("returnButton").isDisabled());
                 fx(()->{((TextArea)node("note")).setText("电池、存储卡、充电器齐全");return null;});click("returnButton");
                 waitFor(()->((TableView<CheckoutReservation>)node("reservations")).getItems().getFirst().status().name().equals("RETURNED"));snapshot("04-checkout");
-                click("replacementNavButton");waitFor(()->((ComboBox<?>)node("faultyEquipment")).getItems().size()==3);snapshot("05-replacement");
+                click("replacementNavButton");
+                waitFor(()->node("pickEquipmentButton") != null);
+                snapshot("05-replacement");
                 logout();login("student_demo","Student@123");click("myBookingsButton"); waitFor(()->!node("refreshButton").isDisabled()); fx(()->{((ComboBox<cn.edu.camera.booking.StudentFilters.Scope>)node("scope")).setValue(cn.edu.camera.booking.StudentFilters.Scope.ALL);return null;}); waitFor(()->((TableView<?>)node("bookings")).getItems().size()==1);
                 assertEquals("RETURNED",fx(()->((TableView<BookingRecord>)node("bookings")).getItems().getFirst().status().name()));
                 click("bookingButton"); waitFor(()->!((TableView<?>)node("equipmentTable")).getItems().isEmpty());
@@ -178,13 +189,24 @@ class DesktopFlowTest {
                 click("checkoutNavButton");waitFor(()->((TableView<?>)node("reservations")).getItems().size()==2);
                 fx(()->{((TableView<?>)node("reservations")).getSelectionModel().selectFirst();return null;});click("approveButton");
                 waitFor(()->!node("checkoutButton").isDisabled());click("replacementNavButton");
-                waitFor(()->((ComboBox<?>)node("faultyEquipment")).getItems().size()==3);
-                fx(()->{((ComboBox<?>)node("faultyEquipment")).getSelectionModel().selectFirst();return null;});
+                click("pickEquipmentButton");
+                waitFor(()->faultPicker() != null);
+                fx(()->{
+                    var picker = faultPicker();
+                    ((TextField)picker.lookup("#faultPickerKeyword")).setText("CAM-01");
+                    var table = (TableView<?>)picker.lookup("#faultPickerTable");
+                    assertEquals(1, table.getItems().size());
+                    table.getSelectionModel().selectFirst();
+                    ((Button)picker.lookup("#faultPickerConfirm")).fire();
+                    return null;
+                });
                 waitFor(()->!node("reportFaultButton").isDisabled());
+                assertEquals(1, fx(()->((TableView<?>)node("affectedReservations")).getItems().size()));
                 fx(()->{((TextArea)node("reason")).setText("镜头无法对焦");return null;});Platform.runLater(()->((Button)node("reportFaultButton")).fire());
                 waitFor(()->javafx.stage.Window.getWindows().stream().anyMatch(w->w.getScene()!=null && w.getScene().getRoot() instanceof DialogPane));
                 fx(()->{var pane=(DialogPane)javafx.stage.Window.getWindows().stream().filter(w->w.getScene()!=null && w.getScene().getRoot() instanceof DialogPane).findFirst().orElseThrow().getScene().getRoot();((Button)pane.lookupButton(pane.getButtonTypes().stream().filter(t->t.getButtonData()==ButtonBar.ButtonData.OK_DONE).findFirst().orElseThrow())).fire();return null;});
                 waitFor(()->((TableView<?>)node("affectedReservations")).getItems().size()==1 && !node("affectedReservations").isDisabled());
+                assertTrue(fx(()->((Label)node("result")).getText().contains("本次新增待换机 1 条")));
                 fx(()->{((TableView<?>)node("affectedReservations")).getSelectionModel().selectFirst();return null;});
                 waitFor(()->((TableView<?>)node("candidates")).getItems().size()==1);snapshot("05-replacement");
                 logout();login("student_demo","Student@123");
