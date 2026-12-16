@@ -1,22 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?><?import javafx.scene.layout.*?><?import javafx.geometry.Insets?>
-<BorderPane xmlns:fx="http://javafx.com/fxml/1" fx:controller="cn.edu.camera.MainController">
-  <top><VBox spacing="12" styleClass="header">
-    <padding><Insets top="20" right="24" bottom="18" left="24"/></padding>
+<?import cn.edu.camera.ui.PageTabs?>
+<BorderPane xmlns:fx="http://javafx.com/fxml/1" fx:controller="cn.edu.camera.MainController" styleClass="app-shell">
+  <top><VBox spacing="10" styleClass="header">
+    <padding><Insets top="14" right="24" bottom="0" left="24"/></padding>
     <HBox alignment="CENTER_LEFT" spacing="12">
       <Label text="学院摄影器材预约与借还系统" styleClass="title"/>
-      <Region HBox.hgrow="ALWAYS"/><Label fx:id="identity"/>
-      <Button text="退出登录" onAction="#logout"/>
+      <Region HBox.hgrow="ALWAYS"/><Label fx:id="identity" styleClass="identity-chip"/>
+      <Button text="退出登录" onAction="#logout" styleClass="ghost"/>
     </HBox>
-    <HBox spacing="12">
-      <Button fx:id="equipmentButton" text="器材管理" onAction="#showEquipment"/>
-      <Button fx:id="bookingButton" text="器材查询与预约" onAction="#showBooking"/>
-      <Button fx:id="myBookingsButton" text="我的预约" onAction="#showMyBookings"/>
-      <Button fx:id="checkoutNavButton" text="审批与借还" onAction="#showCheckout"/>
-      <Button fx:id="statisticsButton" text="数据统计" onAction="#showStatistics"/>
-      <Button fx:id="replacementNavButton" text="故障与换机" onAction="#showReplacement"/>
-    </HBox>
+    <PageTabs fx:id="tabs" spacing="6" alignment="BOTTOM_LEFT">
+      <Button fx:id="equipmentButton" text="器材管理" onAction="#showEquipment" styleClass="nav-button"/>
+      <Button fx:id="bookingButton" text="器材查询与预约" onAction="#showBooking" styleClass="nav-button"/>
+      <Button fx:id="myBookingsButton" text="我的预约" onAction="#showMyBookings" styleClass="nav-button"/>
+      <Button fx:id="checkoutNavButton" text="审批与借还" onAction="#showCheckout" styleClass="nav-button"/>
+      <Button fx:id="statisticsButton" text="数据统计" onAction="#showStatistics" styleClass="nav-button"/>
+      <Button fx:id="replacementNavButton" text="故障与换机" onAction="#showReplacement" styleClass="nav-button"/>
+    </PageTabs>
   </VBox></top>
-  <center><StackPane fx:id="content"/></center>
-  <bottom><Label text="学院器材服务" styleClass="footer"/></bottom>
+  <center><StackPane fx:id="content" styleClass="content-host"/></center>
 </BorderPane>
