@@ -43,7 +43,9 @@ public class AuthService {
 
     /** Normal entry: the role is read from the database so shared devices keep accounts apart. */
     public UserSession loginStudent(String username, char[] password) throws SQLException {
-        return login(username, password);
+        UserSession user = login(username, password);
+        if (!user.isStudent()) throw new IllegalArgumentException("账号或密码不正确。");
+        return user;
     }
 
     /** Creates a STUDENT account; the caller signs in afterwards. */

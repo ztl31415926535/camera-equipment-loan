@@ -4,6 +4,7 @@ import cn.edu.camera.auth.UserSession;
 import cn.edu.camera.booking.BookingRecord;
 import cn.edu.camera.checkout.CheckoutReservation;
 import java.nio.file.*;
+import java.util.List;
 import java.util.concurrent.*;
 import java.util.function.BooleanSupplier;
 import javafx.application.Platform;
@@ -64,6 +65,62 @@ class DesktopFlowTest {
             javax.imageio.ImageIO.write(out,"png",file.toFile());return null;
         });
     }
+    private void assertCheckoutLayout(String label) throws Exception {
+        fx(()->{
+            var scene=stage.getScene();var root=scene.getRoot();root.applyCss();root.layout();
+            var names=java.util.List.of("approveButton","rejectButton","checkoutButton","returnButton");
+            var boxes=new java.util.LinkedHashMap<String,javafx.geometry.Bounds>();
+            for(String id:names){
+                Button button=node(id);var box=button.localToScene(button.getBoundsInLocal());boxes.put(id,box);
+                assertTrue(button.isVisible() && button.getWidth()>=button.prefWidth(-1) && button.getHeight()>=32,
+                        label+" "+id+"不完整: "+box);
+                assertTrue(box.getMinX()>=0 && box.getMinY()>=0 && box.getMaxX()<=scene.getWidth() && box.getMaxY()<=scene.getHeight(),
+                        label+" "+id+"超出窗口: "+box+" / "+scene.getWidth()+"x"+scene.getHeight());
+            }
+            var approve=boxes.get("approveButton");var reject=boxes.get("rejectButton");
+            var checkout=boxes.get("checkoutButton");var returned=boxes.get("returnButton");
+            assertEquals(approve.getMinY(),reject.getMinY(),0.5,label+"批准拒绝同一行");
+            assertEquals(checkout.getMinY(),returned.getMinY(),0.5,label+"领用归还同一行");
+            assertTrue(checkout.getMinY()>=approve.getMaxY(),label+"两行按钮不重叠");
+            assertTrue(reject.getMinX()>=approve.getMaxX() && returned.getMinX()>=checkout.getMaxX(),label+"按钮列不重叠");
+            assertFalse(node("detailHint").isVisible(),label+"选中记录后仍有空选择提示");
+            var scroll=(ScrollPane)node("detailScroll");var scrollBox=scroll.localToScene(scroll.getBoundsInLocal());
+            var noteBox=node("note").localToScene(((javafx.scene.Node)node("note")).getBoundsInLocal());
+            assertTrue(scrollBox.getHeight()>=36 && scrollBox.getMaxY()<=noteBox.getMinY(),label+"详情区域挤压备注或按钮");
+            return null;
+        });
+    }
+    private void verifyControllerExportsMatchFilter() throws Exception {
+        Object[] loaded=new Object[2];
+        fx(()->{
+            var loader=new javafx.fxml.FXMLLoader(getClass().getResource("/views/checkout.fxml"));
+            loaded[0]=loader.load();loaded[1]=loader.getController();return null;
+        });
+        var root=(javafx.scene.Parent)loaded[0];
+        @SuppressWarnings("unchecked") var table=(TableView<CheckoutReservation>)root.lookup("#reservations");
+        waitFor(()->table.getItems().size()>=3);
+        var all=fx(()->List.copyOf(table.getItems()));
+        for(String id:new String[]{"filterAll","filterPending","filterFinished","filterApproved"}){
+            fx(()->{((ToggleButton)root.lookup("#"+id)).fire();return null;});
+            var visible=fx(()->List.copyOf(table.getItems()));
+            var expected=all.stream().filter(row->switch(id){
+                case "filterPending" -> row.status().name().equals("PENDING");
+                case "filterFinished" -> java.util.Set.of("RETURNED","REJECTED","CANCELLED").contains(row.status().name());
+                case "filterApproved" -> row.status().name().equals("APPROVED");
+                default -> true;
+            }).toList();
+            assertEquals(expected,visible,id+" 表格显示与筛选条件不一致");
+            assertFalse(visible.isEmpty(),id+" 应有可导出记录");
+            assertEquals("显示 "+visible.size()+" / "+all.size()+" 条",fx(()->((Label)root.lookup("#countHint")).getText()),id+" 条数提示不一致");
+            Path file=Files.createTempFile(Path.of("target"),"checkout-export-",".csv");
+            try{
+                var write=loaded[1].getClass().getDeclaredMethod("writeCurrentCsv",Path.class);write.setAccessible(true);
+                fx(()->{write.invoke(loaded[1],file);return null;});
+                assertEquals("\uFEFF"+cn.edu.camera.checkout.ReservationCsv.toCsv(visible),
+                        Files.readString(file,java.nio.charset.StandardCharsets.UTF_8),id+" 导出内容与当前可见行不一致");
+            } finally { Files.deleteIfExists(file); }
+        }
+    }
     private void verifyCalendarGestures() {
         var calendar=new cn.edu.camera.calendar.ReservationCalendar();
         var day=java.time.LocalDate.now().plusDays(2);
@@ -110,7 +167,13 @@ class DesktopFlowTest {
         return new javafx.scene.input.MouseEvent(type,point.getX(),point.getY(),point.getX(),point.getY(),javafx.scene.input.MouseButton.PRIMARY,1,false,false,false,false,true,false,false,false,false,false,null);
     }
     private void login(String name,String password) throws Exception {
-        fx(()->{((TextField)node("username")).setText(name);((PasswordField)node("password")).setText(password);return null;});
+        boolean admin="admin_demo".equals(name);
+        fx(()->{
+            ((ToggleButton)node(admin?"roleAdmin":"roleStudent")).setSelected(true);
+            if(admin) {((PasswordField)node("adminPassword")).setText(password);}
+            else {((TextField)node("username")).setText(name);((PasswordField)node("password")).setText(password);}
+            return null;
+        });
         click("loginButton");waitFor(()->node("identity")!=null);
     }
     private void logout() throws Exception {
@@ -156,11 +219,19 @@ class DesktopFlowTest {
                 logout();login("admin_demo","Admin@123");
                 waitFor(()->((TableView<?>)node("equipmentTable")).getItems().size()==3);snapshot("03-equipment"); click("statisticsButton");waitFor(()->!node("refreshButton").isDisabled());assertEquals("3",fx(()->((Label)node("metricEquipment")).getText()),fx(()->((Label)node("feedback")).getText()));snapshot("07-statistics");
                 click("checkoutNavButton");waitFor(()->((TableView<?>)node("reservations")).getItems().size()==1);
+                assertTrue(fx(()->node("detailHint").isVisible()));
                 fx(()->{((TableView<?>)node("reservations")).getSelectionModel().selectFirst();return null;});click("approveButton");
                 waitFor(()->!node("checkoutButton").isDisabled());click("checkoutButton");
                 waitFor(()->!node("returnButton").isDisabled());
                 fx(()->{((TextArea)node("note")).setText("电池、存储卡、充电器齐全");return null;});click("returnButton");
                 waitFor(()->((TableView<CheckoutReservation>)node("reservations")).getItems().getFirst().status().name().equals("RETURNED"));snapshot("04-checkout");
+                assertCheckoutLayout("默认窗口");
+                double oldW=stage.getWidth(), oldH=stage.getHeight();
+                fx(()->{stage.setWidth(1080);stage.setHeight(740);return null;});
+                waitFor(()->stage.getScene().getWidth()<1100);
+                assertCheckoutLayout("最小窗口");
+                fx(()->{stage.setWidth(oldW);stage.setHeight(oldH);return null;});
+                waitFor(()->stage.getScene().getWidth()>1170);
                 click("replacementNavButton");waitFor(()->((ComboBox<?>)node("faultyEquipment")).getItems().size()==3);snapshot("05-replacement");
                 logout();login("student_demo","Student@123");click("myBookingsButton"); waitFor(()->!node("refreshButton").isDisabled()); fx(()->{((ComboBox<cn.edu.camera.booking.StudentFilters.Scope>)node("scope")).setValue(cn.edu.camera.booking.StudentFilters.Scope.ALL);return null;}); waitFor(()->((TableView<?>)node("bookings")).getItems().size()==1);
                 assertEquals("RETURNED",fx(()->((TableView<BookingRecord>)node("bookings")).getItems().getFirst().status().name()));
@@ -218,6 +289,25 @@ class DesktopFlowTest {
                     ((Button)pane.lookupButton(ButtonType.OK)).fire();
                     return null;
                 });
+                waitFor(()->javafx.stage.Window.getWindows().stream().noneMatch(w->w.getScene()!=null && w.getScene().getRoot() instanceof DialogPane));
+                logout(); login("admin_demo","Admin@123");
+                waitFor(()->!node("refreshButton").isDisabled());
+                verifyControllerExportsMatchFilter();
+                click("statisticsButton");
+                waitFor(()->!node("refreshButton").isDisabled() && ((Label)node("feedback")).getText().startsWith("器材与维修数量为当前状态"));
+                snapshot("08-statistics-all");
+                String equipmentAll=((Label)node("metricEquipment")).getText();
+                String maintenanceAll=((Label)node("metricMaintenance")).getText();
+                long borrowsAll=Long.parseLong(((Label)node("metricBorrows")).getText());
+                long faultsAll=Long.parseLong(((Label)node("metricFaults")).getText());
+                assertTrue(borrowsAll>0 && faultsAll>0);
+                fx(()->{((ToggleButton)node("range30")).fire();return null;});
+                waitFor(()->!node("refreshButton").isDisabled() && ((Label)node("feedback")).getText().startsWith("近 30 天只筛选"));
+                snapshot("09-statistics-30");
+                assertEquals(equipmentAll,((Label)node("metricEquipment")).getText());
+                assertEquals(maintenanceAll,((Label)node("metricMaintenance")).getText());
+                assertTrue(Long.parseLong(((Label)node("metricBorrows")).getText())<=borrowsAll);
+                assertTrue(Long.parseLong(((Label)node("metricFaults")).getText())<=faultsAll);
             } finally {
                 fx(()->{if(stage!=null)stage.close();UserSession.signOut();return null;});
                 Platform.exit();System.clearProperty("camera.db.config");if(config!=null)Files.deleteIfExists(config);

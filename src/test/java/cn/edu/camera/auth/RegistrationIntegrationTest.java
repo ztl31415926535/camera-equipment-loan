@@ -18,4 +18,15 @@ class RegistrationIntegrationTest {
             assertThrows(IllegalArgumentException.class,()->service.register("new_student","重名","Student@456".toCharArray(),"Student@456".toCharArray()));
         }
     }
+    @Test void studentEntryOnlyAcceptsStudentAccounts() throws Exception {
+        try(var db=new TestDatabase()) {
+            var service=new AuthService(db::open);
+            assertTrue(service.loginAdmin("Admin@123".toCharArray()).isAdmin());
+            assertThrows(IllegalArgumentException.class,
+                    ()->service.loginStudent("admin_demo","Admin@123".toCharArray()));
+            assertEquals("STUDENT",service.loginStudent("student_demo","Student@123".toCharArray()).role());
+            assertThrows(IllegalArgumentException.class,
+                    ()->service.loginAdmin("Student@123".toCharArray()));
+        }
+    }
 }

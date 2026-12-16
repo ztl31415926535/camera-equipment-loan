@@ -3,7 +3,6 @@ package cn.edu.camera.stats;
 import cn.edu.camera.auth.UserSession;
 import cn.edu.camera.common.BackgroundTasks;
 import javafx.fxml.FXML;
-import javafx.scene.chart.BarChart;
 import javafx.scene.chart.PieChart;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -11,11 +10,10 @@ import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.VBox;
 
-/** 管理统计页：器材占比、热门器材、故障概览、学生借阅榜。 */
+/** 管理统计页：器材占比、状态、故障指标和热门器材。 */
 public class StatisticsController {
     @FXML private VBox categoryBox;
     @FXML private VBox statusBox;
-    @FXML private VBox equipmentBox;
     @FXML private VBox leaderboardHost;
     @FXML private ToggleButton rangeAll;
     @FXML private ToggleButton range30;
@@ -76,12 +74,13 @@ public class StatisticsController {
         metricMaintenance.setText(Long.toString(snapshot.maintenanceTotal()));
         renderCategory(snapshot);
         renderStatus(snapshot);
-        renderEquipment(snapshot);
         leaderboard.setItems(snapshot.topEquipment());
         boolean empty = snapshot.empty();
         emptyHint.setVisible(empty);
         emptyHint.setManaged(empty);
-        feedback.setText(last30Days ? "近 30 天" : "全部时间");
+        feedback.setText(last30Days
+                ? "近 30 天只筛选领用、故障记录和热门器材；器材与维修数量为当前状态。"
+                : "器材与维修数量为当前状态；领用、故障记录和热门器材为全部时间。");
     }
 
     private void renderCategory(StatisticsService.Snapshot snapshot) {
@@ -100,16 +99,6 @@ public class StatisticsController {
             statusBox.getChildren().add(emptyLabel("暂无器材数据。"));
         } else {
             statusBox.getChildren().add(Charts.statusPie(snapshot.statuses()));
-        }
-    }
-
-    private void renderEquipment(StatisticsService.Snapshot snapshot) {
-        equipmentBox.getChildren().clear();
-        if (snapshot.topEquipment().isEmpty()) {
-            equipmentBox.getChildren().add(emptyLabel("暂无借用记录。"));
-        } else {
-            BarChart<String, Number> chart = Charts.equipmentBar(snapshot.topEquipment());
-            equipmentBox.getChildren().add(chart);
         }
     }
 
