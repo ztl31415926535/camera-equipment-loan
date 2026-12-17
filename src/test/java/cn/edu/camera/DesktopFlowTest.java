@@ -218,7 +218,7 @@ class DesktopFlowTest {
                 assertTrue(fx(()->((Label)node("maintenanceBreakdown")).getText().contains("待换机 1 条")));
                 fx(()->{((Hyperlink)node("maintenanceLink")).fire();return null;});
                 waitFor(()->((TableView<?>)node("bookings")).getItems().size()==1);
-                assertTrue(fx(()->((ToggleButton)node("affectedOnly")).isSelected()));
+                assertEquals("全部状态", fx(()->((ComboBox<?>)node("status")).getValue().toString()));
                 assertEquals(0, fx(()->((TableView<?>)node("bookings")).getSelectionModel().getSelectedIndex()));
                 click("replacementButton");
                 waitFor(()->{
@@ -234,8 +234,6 @@ class DesktopFlowTest {
                     return null;
                 });
                 waitFor(()->!node("refreshButton").isDisabled() && ((Label)node("result")).getText().contains("换机成功"));
-                assertEquals(0, fx(()->((TableView<?>)node("bookings")).getItems().size()));
-                fx(()->{((ToggleButton)node("affectedOnly")).fire();return null;});
                 waitFor(()->!node("refreshButton").isDisabled() && ((TableView<BookingRecord>)node("bookings")).getItems().getFirst().status().name().equals("APPROVED"));
                 assertEquals("CAM-02",fx(()->((TableView<BookingRecord>)node("bookings")).getItems().getFirst().assetCode()));snapshot("06-replaced-booking");
                 click("bookingButton");waitFor(()->!node("refreshButton").isDisabled());
@@ -254,8 +252,17 @@ class DesktopFlowTest {
                 waitFor(() -> node("maintenanceBanner").isVisible());
                 assertTrue(fx(() -> ((Label)node("maintenanceBreakdown")).getText().contains("待审批 1 条")));
                 fx(()->{((Hyperlink)node("maintenanceLink")).fire();return null;});
-                waitFor(()->((TableView<?>)node("bookings")).getItems().size()==1);
-                assertEquals("TRI-01", fx(()->((TableView<BookingRecord>)node("bookings")).getItems().getFirst().assetCode()));
+                waitFor(()->((TableView<?>)node("bookings")).getItems().size()==2);
+                assertEquals("全部状态", fx(()->((ComboBox<?>)node("status")).getValue().toString()));
+                assertEquals("TRI-01", fx(()->((TableView<BookingRecord>)node("bookings")).getSelectionModel().getSelectedItem().assetCode()));
+                fx(()->{
+                    var filters = (ComboBox<?>)node("status");
+                    int affected = filters.getItems().stream().map(Object::toString).toList().indexOf("受故障影响");
+                    assertTrue(affected >= 0);
+                    filters.getSelectionModel().select(affected);
+                    assertEquals(1, ((TableView<?>)node("bookings")).getItems().size());
+                    return null;
+                });
             } finally {
                 fx(()->{if(stage!=null)stage.close();UserSession.signOut();return null;});
                 Platform.exit();System.clearProperty("camera.db.config");if(config!=null)Files.deleteIfExists(config);

@@ -121,7 +121,7 @@ public class ReplacementController implements AutoCloseable {
     }
 
     private void selectEquipment(Equipment equipment) {
-        selectedStudentFault = null;
+        clearStudentFaultSelection();
         selectAsset(new EquipmentItem(equipment.id(), equipment.assetCode(), equipment.name(),
                 equipment.modelCode(), equipment.status()));
     }
@@ -143,7 +143,7 @@ public class ReplacementController implements AutoCloseable {
     private void clearEquipment() {
         if (busy || selected == null || reportedForSelection) return;
         selected = null;
-        selectedStudentFault = null;
+        clearStudentFaultSelection();
         previewReady = false;
         affected = List.of();
         impactFilter.setValue(ImpactFilter.ALL);
@@ -152,6 +152,11 @@ public class ReplacementController implements AutoCloseable {
         result.setText("选择器材后，可预览受影响的预约。");
         updateWorkflow(1);
         updateActions();
+    }
+
+    private void clearStudentFaultSelection() {
+        if (selectedStudentFault != null) reason.clear();
+        selectedStudentFault = null;
     }
 
     @FXML

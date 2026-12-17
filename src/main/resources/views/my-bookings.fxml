@@ -12,9 +12,8 @@
       <VBox spacing="12" styleClass="student-card">
         <FlowPane hgap="10" vgap="8">
           <ComboBox fx:id="scope" prefWidth="140"/>
-          <ComboBox fx:id="status" promptText="全部状态" prefWidth="135"/>
+          <ComboBox fx:id="status" promptText="全部状态" prefWidth="148"/>
           <TextField fx:id="keyword" promptText="搜索预约编号、器材或用途" prefWidth="270"/>
-          <ToggleButton fx:id="affectedOnly" text="仅看受故障影响"/>
           <Button text="重置" onAction="#resetFilters"/>
           <Button fx:id="refreshButton" text="刷新记录" onAction="#refresh"/>
         </FlowPane>
@@ -26,7 +25,7 @@
             <TableColumn fx:id="startColumn" text="计划借出" prefWidth="155" minWidth="128"/>
             <TableColumn fx:id="endColumn" text="计划归还" prefWidth="155" minWidth="128"/>
             <TableColumn fx:id="returnedColumn" text="是否归还" prefWidth="115" minWidth="100"/>
-            <TableColumn fx:id="statusColumn" text="状态" prefWidth="110" minWidth="90"/>
+            <TableColumn fx:id="statusColumn" text="状态" prefWidth="145" minWidth="130"/>
           </columns>
         </TableView>
       </VBox>
@@ -38,7 +37,7 @@
           <Button fx:id="replacementButton" text="选择替代器材" onAction="#replaceEquipment" styleClass="student-primary"/>
           <Button fx:id="cancelButton" text="取消申请" onAction="#cancel"/>
           <Button fx:id="reportFaultButton" text="报障" onAction="#reportEquipmentFault"
-                  visible="false" managed="false" styleClass="warning"/>
+                  visible="false" managed="false" styleClass="student-report"/>
         </HBox>
       </VBox>
     </VBox>

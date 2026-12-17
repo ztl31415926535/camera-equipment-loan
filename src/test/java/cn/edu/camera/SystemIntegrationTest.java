@@ -31,6 +31,7 @@ class SystemIntegrationTest {
             long checkedOut = booking.submit(camera, slot(2), "已领用后报障");
             checkout.approve(checkedOut, null);
             checkout.checkOut(checkedOut);
+            assertFalse(booking.loadMyBookings().getFirst().faultReported());
             long approved = otherBooking.submit(camera, slot(3), "等待领用");
             checkout.approve(approved, null);
             long pending = otherBooking.submit(camera, slot(4), "待审批");
@@ -49,6 +50,8 @@ class SystemIntegrationTest {
             assertEquals("0", db.value("SELECT COUNT(*) FROM fault_report"));
             assertEquals("AVAILABLE", db.value("SELECT status FROM equipment WHERE id=" + camera));
             assertEquals(1, administrator.pendingFaultEquipmentCount());
+            assertTrue(booking.loadMyBookings().getFirst().faultReported());
+            assertTrue(otherBooking.loadMyBookings().stream().noneMatch(row -> row.faultReported()));
             var report = administrator.pendingStudentFaultReports().getFirst();
             assertEquals(checkedOut, report.reservationId());
             assertThrows(IllegalArgumentException.class, () -> administrator.confirmStudentFault(report.id(), spare, report.reason()));
@@ -65,6 +68,10 @@ class SystemIntegrationTest {
             assertEquals("1", db.value("SELECT COUNT(*) FROM fault_report"));
             checkout.returnEquipment(checkedOut, "故障器材回收");
             assertEquals("RETURNED", db.value("SELECT status FROM reservation WHERE id=" + checkedOut));
+            assertTrue(booking.loadMyBookings().getFirst().faultReported());
+
+            db.execute("DROP TABLE student_fault_report");
+            assertFalse(booking.loadMyBookings().getFirst().faultReported());
         }
     }
 

@@ -10,10 +10,6 @@ import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.control.*;
-import javafx.scene.input.KeyCode;
-import javafx.scene.input.KeyEvent;
-import javafx.scene.input.MouseButton;
-import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import javafx.util.Duration;
@@ -77,6 +73,7 @@ public class MainController {
             if (currentPage instanceof ReplacementController replacement) {
                 replacement.connectStudentFaultInbox(pendingFaultEquipment, this::refreshFaultInbox);
             }
+            updateFaultBanner();
             for(Button b:new Button[]{equipmentButton,bookingButton,myBookingsButton,checkoutNavButton,replacementNavButton,statisticsButton})
                 b.getStyleClass().remove("active-nav");
             switch(page) {
@@ -96,18 +93,7 @@ public class MainController {
         }
     }
 
-    @FXML private void openFaultBanner(MouseEvent event) {
-        if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2) showFaultInboxPage();
-    }
-
-    @FXML private void openFaultBannerFromKeyboard(KeyEvent event) {
-        if (event.getCode() == KeyCode.ENTER || event.getCode() == KeyCode.SPACE) {
-            event.consume();
-            showFaultInboxPage();
-        }
-    }
-
-    private void showFaultInboxPage() {
+    @FXML private void showFaultInboxPage() {
         if (signedOut || faultInboxService == null || pendingFaultEquipment == 0) return;
         if (!(currentPage instanceof ReplacementController)) showReplacement();
         if (currentPage instanceof ReplacementController replacement) replacement.revealStudentFaultInbox();
@@ -136,10 +122,15 @@ public class MainController {
 
     private void showFaultInboxCount(long count) {
         pendingFaultEquipment = count;
-        adminFaultBanner.setText("有 " + count + " 件器材报障待确认 · 双击查看");
-        adminFaultBanner.setVisible(count > 0);
-        adminFaultBanner.setManaged(count > 0);
+        adminFaultBanner.setText("有 " + count + " 件器材报障待确认 · 点击查看");
+        updateFaultBanner();
         if (currentPage instanceof ReplacementController replacement) replacement.showStudentFaultCount(count);
+    }
+
+    private void updateFaultBanner() {
+        boolean show = pendingFaultEquipment > 0 && !(currentPage instanceof ReplacementController);
+        adminFaultBanner.setVisible(show);
+        adminFaultBanner.setManaged(show);
     }
 
     private void closeCurrentPage() {

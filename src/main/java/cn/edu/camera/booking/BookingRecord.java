@@ -6,11 +6,18 @@ import cn.edu.camera.model.ReservationStatus;
 public record BookingRecord(long id, String assetCode, String equipmentName,
                             LocalDateTime start, LocalDateTime end,
                             String purpose, ReservationStatus status, String reviewNote, String returnNote,
-                            boolean maintenanceAffected) {
+                            boolean maintenanceAffected, boolean faultReported) {
     public BookingRecord(long id, String assetCode, String equipmentName, LocalDateTime start,
                          LocalDateTime end, String purpose, ReservationStatus status,
                          String reviewNote, String returnNote) {
         this(id, assetCode, equipmentName, start, end, purpose, status, reviewNote, returnNote, false);
+    }
+
+    public BookingRecord(long id, String assetCode, String equipmentName, LocalDateTime start,
+                         LocalDateTime end, String purpose, ReservationStatus status,
+                         String reviewNote, String returnNote, boolean maintenanceAffected) {
+        this(id, assetCode, equipmentName, start, end, purpose, status, reviewNote, returnNote,
+                maintenanceAffected, false);
     }
 
     public String returnedLabel() {
@@ -22,14 +29,6 @@ public record BookingRecord(long id, String assetCode, String equipmentName,
     }
 
     public String statusText() {
-        return switch (status) {
-            case PENDING -> "待审批";
-            case APPROVED -> "已批准";
-            case REJECTED -> "已拒绝";
-            case CANCELLED -> "已取消";
-            case CHECKED_OUT -> "已领用";
-            case RETURNED -> "已归还";
-            case REPLACEMENT_REQUIRED -> "待换机";
-        };
+        return status.label();
     }
 }
