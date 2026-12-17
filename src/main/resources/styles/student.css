@@ -30,6 +30,7 @@
 #equipmentTable .table-row-cell:filled { -fx-cursor: hand; }
 #equipmentTable .table-row-cell:filled:hover { -fx-background-color: #edf5fc; }
 .student-fault-banner {
+    -fx-cursor: hand;
     -fx-background-color: rgba(255, 225, 176, 0.58);
     -fx-background-radius: 10;
     -fx-border-color: #efd5af;

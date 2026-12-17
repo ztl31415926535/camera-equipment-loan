@@ -23,7 +23,7 @@
   <content><VBox spacing="14" styleClass="student-content">
     <Label text="器材预约" styleClass="student-title"/>
     <HBox fx:id="maintenanceBanner" visible="false" managed="false"
-          spacing="12" alignment="CENTER_LEFT" styleClass="student-fault-banner">
+          spacing="12" alignment="CENTER_LEFT" styleClass="student-fault-banner" onMouseClicked="#openMaintenanceBanner">
       <VBox spacing="4" HBox.hgrow="ALWAYS">
         <Label fx:id="maintenanceSummary" wrapText="true" styleClass="student-fault-title"/>
         <Label fx:id="maintenanceBreakdown" wrapText="true" styleClass="student-fault-text"/>

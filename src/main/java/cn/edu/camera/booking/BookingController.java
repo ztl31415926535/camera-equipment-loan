@@ -167,6 +167,10 @@ public class BookingController extends StudentPageController {
         maintenanceBreakdown.setText("待审批 " + impact.pending() + " 条 · 待换机 " + impact.waiting() + " 条");
     }
 
+    @FXML private void openMaintenanceBanner(javafx.scene.input.MouseEvent event) {
+        if (event.getButton() == MouseButton.PRIMARY) showAffectedBookings();
+    }
+
     @FXML private void showAffectedBookings() {
         if (disposed || openAffectedBookings == null) return;
         singleClick.stop();

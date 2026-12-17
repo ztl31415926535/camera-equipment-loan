@@ -219,7 +219,8 @@ class DesktopFlowTest {
                 fx(()->{((Hyperlink)node("maintenanceLink")).fire();return null;});
                 waitFor(()->((TableView<?>)node("bookings")).getItems().size()==1);
                 assertTrue(fx(()->((ToggleButton)node("affectedOnly")).isSelected()));
-                fx(()->{((TableView<?>)node("bookings")).getSelectionModel().selectFirst();return null;});click("replacementButton");
+                assertEquals(0, fx(()->((TableView<?>)node("bookings")).getSelectionModel().getSelectedIndex()));
+                click("replacementButton");
                 waitFor(()->{
                     var pane = dialogWith("replacementPickerTable");
                     return pane != null && ((TableView<?>)pane.lookup("#replacementPickerTable")).getItems().size()==1;
