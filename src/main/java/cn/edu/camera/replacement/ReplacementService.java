@@ -50,6 +50,15 @@ public class ReplacementService {
     }
 
     public FaultReceipt reportFault(long equipmentId, String reason) throws SQLException {
+        return reportFault(equipmentId, reason, null);
+    }
+
+    public FaultReceipt confirmStudentFault(long reportId, long equipmentId, String reason) throws SQLException {
+        requirePositive(reportId, "报障编号无效。");
+        return reportFault(equipmentId, reason, reportId);
+    }
+
+    private FaultReceipt reportFault(long equipmentId, String reason, Long reportId) throws SQLException {
         requirePositive(equipmentId, "器材编号无效。");
         String faultReason = requireReason(reason);
         try (var connection = connections.open()) {
@@ -60,6 +69,7 @@ public class ReplacementService {
                 if (equipment.status() == EquipmentStatus.RETIRED) {
                     throw new IllegalArgumentException("已退役器材不能登记换机。");
                 }
+                if (reportId != null) StudentFaultRepository.requirePending(connection, reportId, equipmentId);
                 int newlyWaiting = repository.reportFaultLocked(connection, equipmentId, adminId, faultReason);
                 long pending = repository.affected(connection, equipmentId).stream()
                         .filter(row -> row.status() == ReservationStatus.PENDING).count();
@@ -68,6 +78,79 @@ public class ReplacementService {
             } catch (SQLException | RuntimeException ex) {
                 rollback(connection, ex);
                 throw ex;
+            }
+        }
+    }
+
+    public boolean submitStudentFault(long reservationId, String reason) throws SQLException {
+        requirePositive(reservationId, "预约编号无效。");
+        String faultReason = requireReason(reason);
+        try (var connection = connections.open()) {
+            connection.setAutoCommit(false);
+            try {
+                long studentId = cn.edu.camera.auth.AuthService.requireRole(connection, operatorUsername, "STUDENT");
+                var initial = repository.reservation(connection, reservationId);
+                requireCheckedOutBy(initial, studentId);
+                repository.lockEquipment(connection, initial.oldEquipmentId());
+                var reservation = repository.lockReservation(connection, reservationId);
+                requireCheckedOutBy(reservation, studentId);
+                if (reservation.oldEquipmentId() != initial.oldEquipmentId()) {
+                    throw new IllegalArgumentException("预约器材已变化，请刷新后重试。");
+                }
+                boolean created = StudentFaultRepository.submit(connection, reservation, faultReason);
+                connection.commit();
+                return created;
+            } catch (SQLException | RuntimeException error) {
+                rollback(connection, error);
+                if (error instanceof SQLException sql && StudentFaultRepository.queueMissing(sql)) {
+                    throw new IllegalArgumentException("数据库尚未启用学生报障，请先执行 009 升级脚本。", sql);
+                }
+                throw error;
+            }
+        }
+    }
+
+    private static void requireCheckedOutBy(AffectedReservation reservation, long studentId) {
+        if (reservation.studentId() != studentId || reservation.status() != ReservationStatus.CHECKED_OUT) {
+            throw new IllegalArgumentException("只能为本人已领用的器材报障。");
+        }
+    }
+
+    public long pendingFaultEquipmentCount() throws SQLException {
+        try (var connection = connections.open()) {
+            requireAdmin(connection);
+            try {
+                return StudentFaultRepository.pendingEquipmentCount(connection);
+            } catch (SQLException error) {
+                if (StudentFaultRepository.queueMissing(error)) return 0;
+                throw error;
+            }
+        }
+    }
+
+    public List<StudentFaultReport> pendingStudentFaultReports() throws SQLException {
+        try (var connection = connections.open()) {
+            requireAdmin(connection);
+            return StudentFaultRepository.pending(connection);
+        }
+    }
+
+    public void archiveRetiredStudentFault(long reportId, long equipmentId) throws SQLException {
+        requirePositive(reportId, "报障编号无效。");
+        requirePositive(equipmentId, "器材编号无效。");
+        try (var connection = connections.open()) {
+            connection.setAutoCommit(false);
+            try {
+                long operatorId = requireAdmin(connection);
+                if (repository.lockEquipment(connection, equipmentId).status() != EquipmentStatus.RETIRED) {
+                    throw new IllegalArgumentException("器材仍在使用范围内，请刷新后核对。");
+                }
+                StudentFaultRepository.requirePending(connection, reportId, equipmentId);
+                StudentFaultRepository.archive(connection, reportId, operatorId);
+                connection.commit();
+            } catch (SQLException | RuntimeException error) {
+                rollback(connection, error);
+                throw error;
             }
         }
     }

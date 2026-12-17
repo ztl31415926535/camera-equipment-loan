@@ -5,6 +5,7 @@ import cn.edu.camera.model.EquipmentStatus;
 import cn.edu.camera.model.ReservationStatus;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
@@ -48,9 +49,16 @@ public class ReplacementRepository {
         markMaintenance(c,equipmentId);
         lockApprovedReservations(c,equipmentId);
         int newlyWaiting = flagApprovedReservations(c,equipmentId);
-        try(var q=c.prepareStatement("INSERT INTO fault_report(equipment_id,operator_id,reason) VALUES (?,?,?)")) {
+        long faultId;
+        try(var q=c.prepareStatement("INSERT INTO fault_report(equipment_id,operator_id,reason) VALUES (?,?,?)",
+                Statement.RETURN_GENERATED_KEYS)) {
             q.setLong(1,equipmentId);q.setLong(2,operatorId);q.setString(3,reason);q.executeUpdate();
+            try (var keys = q.getGeneratedKeys()) {
+                if (!keys.next()) throw new SQLException("无法读取正式故障记录编号。");
+                faultId = keys.getLong(1);
+            }
         }
+        StudentFaultRepository.linkPending(c, equipmentId, faultId, operatorId);
         return newlyWaiting;
     }
 

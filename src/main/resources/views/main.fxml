@@ -16,6 +16,8 @@
       <Button fx:id="statisticsButton" text="数据统计" onAction="#showStatistics"/>
       <Button fx:id="replacementNavButton" text="故障与换机" onAction="#showReplacement"/>
     </HBox>
+    <Button fx:id="adminFaultBanner" visible="false" managed="false" maxWidth="Infinity"
+            styleClass="fault-inbox-banner" onMouseClicked="#openFaultBanner" onKeyPressed="#openFaultBannerFromKeyboard"/>
   </VBox></top>
   <center><StackPane fx:id="content"/></center>
   <bottom><Label text="学院器材服务" styleClass="footer"/></bottom>

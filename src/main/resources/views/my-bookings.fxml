@@ -37,6 +37,8 @@
         <HBox spacing="10">
           <Button fx:id="replacementButton" text="选择替代器材" onAction="#replaceEquipment" styleClass="student-primary"/>
           <Button fx:id="cancelButton" text="取消申请" onAction="#cancel"/>
+          <Button fx:id="reportFaultButton" text="报障" onAction="#reportEquipmentFault"
+                  visible="false" managed="false" styleClass="warning"/>
         </HBox>
       </VBox>
     </VBox>

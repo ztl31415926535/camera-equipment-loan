@@ -20,6 +20,75 @@ class SystemIntegrationTest {
     private ReplacementService replacement(TestDatabase db,String name) {return new ReplacementService(name,db::open,new ReplacementRepository());}
     private EquipmentService equipment(TestDatabase db,String name) {return new EquipmentService(new EquipmentRepository(name,db::open));}
 
+    @Test void studentReportsAreDeduplicatedAndConfirmedInTheExistingFaultTransaction() throws Exception {
+        try (var db = new TestDatabase()) {
+            db.execute("INSERT INTO app_user(username,display_name,role) VALUES('other','另一位学生','STUDENT')");
+            var booking = new BookingService("student_demo", db::open);
+            var otherBooking = new BookingService("other", db::open);
+            var checkout = checkout(db);
+            long camera = Long.parseLong(db.value("SELECT id FROM equipment WHERE asset_code='CAM-01'"));
+            long spare = Long.parseLong(db.value("SELECT id FROM equipment WHERE asset_code='CAM-02'"));
+            long checkedOut = booking.submit(camera, slot(2), "已领用后报障");
+            checkout.approve(checkedOut, null);
+            checkout.checkOut(checkedOut);
+            long approved = otherBooking.submit(camera, slot(3), "等待领用");
+            checkout.approve(approved, null);
+            long pending = otherBooking.submit(camera, slot(4), "待审批");
+
+            var student = replacement(db, "student_demo");
+            var other = replacement(db, "other");
+            var administrator = replacement(db, "admin_demo");
+            assertThrows(IllegalArgumentException.class, () -> other.submitStudentFault(checkedOut, "他人的器材"));
+            assertThrows(IllegalArgumentException.class, () -> other.submitStudentFault(approved, "尚未领用"));
+            assertThrows(IllegalArgumentException.class, other::pendingStudentFaultReports);
+            try (var workers = Executors.newFixedThreadPool(2)) {
+                var first = workers.submit(() -> student.submitStudentFault(checkedOut, "电池仓无法固定"));
+                var second = workers.submit(() -> student.submitStudentFault(checkedOut, "电池仓无法固定"));
+                assertNotEquals(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS));
+            }
+            assertEquals("0", db.value("SELECT COUNT(*) FROM fault_report"));
+            assertEquals("AVAILABLE", db.value("SELECT status FROM equipment WHERE id=" + camera));
+            assertEquals(1, administrator.pendingFaultEquipmentCount());
+            var report = administrator.pendingStudentFaultReports().getFirst();
+            assertEquals(checkedOut, report.reservationId());
+            assertThrows(IllegalArgumentException.class, () -> administrator.confirmStudentFault(report.id(), spare, report.reason()));
+            var receipt = administrator.confirmStudentFault(report.id(), camera, report.reason());
+            assertEquals(1, receipt.newlyWaiting());
+            assertEquals(1, receipt.pendingAffected());
+            assertEquals(0, administrator.pendingFaultEquipmentCount());
+            assertEquals("1", db.value("SELECT COUNT(*) FROM student_fault_report WHERE handled_at IS NOT NULL AND handled_by IS NOT NULL AND fault_report_id IS NOT NULL"));
+            assertEquals("MAINTENANCE", db.value("SELECT status FROM equipment WHERE id=" + camera));
+            assertEquals("CHECKED_OUT", db.value("SELECT status FROM reservation WHERE id=" + checkedOut));
+            assertEquals("REPLACEMENT_REQUIRED", db.value("SELECT status FROM reservation WHERE id=" + approved));
+            assertEquals("PENDING", db.value("SELECT status FROM reservation WHERE id=" + pending));
+            assertThrows(IllegalArgumentException.class, () -> administrator.confirmStudentFault(report.id(), camera, report.reason()));
+            assertEquals("1", db.value("SELECT COUNT(*) FROM fault_report"));
+            checkout.returnEquipment(checkedOut, "故障器材回收");
+            assertEquals("RETURNED", db.value("SELECT status FROM reservation WHERE id=" + checkedOut));
+        }
+    }
+
+    @Test void retiredAssetReportsCanBeArchivedWithoutCreatingAFormalFault() throws Exception {
+        try (var db = new TestDatabase()) {
+            var booking = new BookingService("student_demo", db::open);
+            var checkout = checkout(db);
+            long camera = Long.parseLong(db.value("SELECT id FROM equipment WHERE asset_code='CAM-01'"));
+            long loan = booking.submit(camera, slot(2), "后来退役");
+            checkout.approve(loan, null);
+            checkout.checkOut(loan);
+            assertTrue(replacement(db, "student_demo").submitStudentFault(loan, "器材磨损"));
+            checkout.returnEquipment(loan, "回收后退役");
+            equipment(db, "admin_demo").update(camera, "CAM-01", "示例相机一", "CAMERA", "CAMERA",
+                    EquipmentStatus.RETIRED, "退役");
+            var administrator = replacement(db, "admin_demo");
+            var report = administrator.pendingStudentFaultReports().getFirst();
+            administrator.archiveRetiredStudentFault(report.id(), camera);
+            assertEquals(0, administrator.pendingFaultEquipmentCount());
+            assertEquals("0", db.value("SELECT COUNT(*) FROM fault_report"));
+            assertEquals("1", db.value("SELECT COUNT(*) FROM student_fault_report WHERE handled_at IS NOT NULL AND fault_report_id IS NULL"));
+        }
+    }
+
     @Test void maintenanceAlertsAndModelRanking() throws Exception {
         try (var db = new TestDatabase()) {
             var student = new BookingService("student_demo", db::open);

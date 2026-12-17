@@ -24,7 +24,7 @@ public class MyBookingsController extends StudentPageController {
     @FXML private ToggleButton affectedOnly;
     @FXML private TableView<BookingRecord> bookings;
     @FXML private TableColumn<BookingRecord, String> idColumn, equipmentColumn, startColumn, endColumn, returnedColumn, statusColumn;
-    @FXML private Button cancelButton, replacementButton;
+    @FXML private Button cancelButton, replacementButton, reportFaultButton;
     @FXML private Label recordCount, detail, reviewDetail, actionHint;
     private final ReplacementService replacements = new ReplacementService(user.username());
     private List<BookingRecord> records = List.of();
@@ -164,6 +164,39 @@ public class MyBookingsController extends StudentPageController {
                 () -> refreshWithMessage("换机成功，预约已恢复为已批准。", true)).show();
     }
 
+    @FXML private void reportEquipmentFault() {
+        var selected = bookings.getSelectionModel().getSelectedItem();
+        if (busy || disposed || selected == null || selected.status() != ReservationStatus.CHECKED_OUT) return;
+        var dialog = new Dialog<String>();
+        dialog.initOwner(bookings.getScene().getWindow());
+        dialog.setTitle("器材报障");
+        dialog.setHeaderText("预约 #" + selected.id() + " · " + selected.assetCode() + " · " + selected.equipmentName());
+        var input = new TextArea();
+        input.setId("studentFaultReason");
+        input.setPromptText("描述遇到的故障（最多 500 字）");
+        input.setWrapText(true);
+        input.setPrefRowCount(4);
+        var submit = new ButtonType("提交报障", ButtonBar.ButtonData.OK_DONE);
+        var pane = dialog.getDialogPane();
+        pane.getStylesheets().add(getClass().getResource("/styles/app.css").toExternalForm());
+        pane.getButtonTypes().addAll(submit, ButtonType.CANCEL);
+        pane.setPrefWidth(520);
+        pane.setContent(new javafx.scene.layout.VBox(10, input,
+                new Label("提交后由管理员确认，预约仍按原流程归还。")));
+        var button = (Button)pane.lookupButton(submit);
+        button.setId("studentFaultSubmit");
+        button.getStyleClass().add("primary");
+        button.disableProperty().bind(Bindings.createBooleanBinding(() -> {
+            String value = input.getText().strip();
+            return value.isEmpty() || value.codePointCount(0, value.length()) > 500;
+        }, input.textProperty()));
+        dialog.setResultConverter(type -> type == submit ? input.getText() : null);
+        dialog.showAndWait().ifPresent(reason -> execute(
+                () -> replacements.submitStudentFault(selected.id(), reason),
+                created -> message(created ? "已提交报障，等待管理员确认。" : "该预约已有报障等待管理员确认。", false),
+                "报障未完成。"));
+    }
+
     private boolean cancellable(BookingRecord item) {
         return item.status() == ReservationStatus.PENDING || item.status() == ReservationStatus.REPLACEMENT_REQUIRED;
     }
@@ -177,6 +210,10 @@ public class MyBookingsController extends StudentPageController {
         var item = bookings.getSelectionModel().getSelectedItem();
         cancelButton.setDisable(busy || item == null || !cancellable(item));
         replacementButton.setDisable(busy || item == null || !replaceable(item));
+        boolean canReport = item != null && item.status() == ReservationStatus.CHECKED_OUT;
+        reportFaultButton.setVisible(canReport);
+        reportFaultButton.setManaged(canReport);
+        reportFaultButton.setDisable(busy || !canReport);
         if (item == null) {
             detail.setText("预约详情");
             reviewDetail.setText("审批意见：—");
@@ -194,7 +231,7 @@ public class MyBookingsController extends StudentPageController {
                     ? "器材正在维修，申请仍待审批。可取消后重新选择器材。"
                     : "申请已提交，正在等待审批。如不再需要，可取消申请。";
             case APPROVED -> "申请已批准，请按约定时间联系管理员领用。";
-            case CHECKED_OUT -> "器材已领用，请按时归还；如遇故障请联系管理员。";
+            case CHECKED_OUT -> "器材已领用，请按时归还。发现故障可提交报障。";
             case REPLACEMENT_REQUIRED -> replaceable(item)
                     ? "原器材发生故障，请选择替代器材并确认。原借还时间保持不变。"
                     : "原借还时段已结束，可取消这条待换机预约并重新申请。";

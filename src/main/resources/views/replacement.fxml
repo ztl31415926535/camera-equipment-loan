@@ -2,7 +2,7 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<ScrollPane xmlns:fx="http://javafx.com/fxml/1"
+<ScrollPane fx:id="replacementPage" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="cn.edu.camera.replacement.ReplacementController"
             fitToWidth="true" fitToHeight="true" hbarPolicy="NEVER" styleClass="replacement-scroll"
             stylesheets="@../styles/replacement.css">
@@ -10,6 +10,8 @@
     <padding><Insets top="18" right="22" bottom="18" left="22"/></padding>
     <HBox alignment="CENTER_LEFT" spacing="10">
       <Label text="故障与换机" styleClass="page-title"/>
+      <Button fx:id="studentFaultInboxButton" visible="false" managed="false"
+              styleClass="warning" onAction="#showStudentFaultInbox"/>
       <Region HBox.hgrow="ALWAYS"/>
       <Button fx:id="refreshButton" text="刷新" onAction="#refresh" styleClass="ghost"/>
       <Button fx:id="historyButton" text="故障与换机记录" onAction="#showHistory" styleClass="ghost"/>

@@ -21,6 +21,7 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
@@ -48,6 +49,8 @@ public class ReplacementController implements AutoCloseable {
     }
 
     @FXML private Button pickEquipmentButton, clearEquipmentButton, refreshButton, historyButton, reportFaultButton;
+    @FXML private Button studentFaultInboxButton;
+    @FXML private ScrollPane replacementPage;
     @FXML private TextArea reason;
     @FXML private Label selectedName, selectedMeta, result, impactSummary;
     @FXML private HBox workflowStepOne, workflowStepTwo, workflowStepThree;
@@ -62,6 +65,8 @@ public class ReplacementController implements AutoCloseable {
     private final ReplacementService service = new ReplacementService(username);
     private final EquipmentService catalog = new EquipmentService(username);
     private EquipmentItem selected;
+    private StudentFaultReport selectedStudentFault;
+    private Runnable refreshStudentFaultInbox = () -> {};
     private List<AffectedReservation> affected = List.of();
     private boolean previewReady;
     private boolean reportedForSelection;
@@ -116,16 +121,21 @@ public class ReplacementController implements AutoCloseable {
     }
 
     private void selectEquipment(Equipment equipment) {
+        selectedStudentFault = null;
+        selectAsset(new EquipmentItem(equipment.id(), equipment.assetCode(), equipment.name(),
+                equipment.modelCode(), equipment.status()));
+    }
+
+    private void selectAsset(EquipmentItem equipment) {
         if (selected == null || selected.id() != equipment.id()) {
             reportedForSelection = false;
             previewReady = false;
             affected = List.of();
-            selected = new EquipmentItem(equipment.id(), equipment.assetCode(), equipment.name(),
-                    equipment.modelCode(), equipment.status());
-            updateEquipmentSummary();
             updateWorkflow(1);
             impactFilter.setValue(ImpactFilter.ALL);
         }
+        selected = equipment;
+        updateEquipmentSummary();
         refresh();
     }
 
@@ -133,6 +143,7 @@ public class ReplacementController implements AutoCloseable {
     private void clearEquipment() {
         if (busy || selected == null || reportedForSelection) return;
         selected = null;
+        selectedStudentFault = null;
         previewReady = false;
         affected = List.of();
         impactFilter.setValue(ImpactFilter.ALL);
@@ -182,7 +193,65 @@ public class ReplacementController implements AutoCloseable {
             return;
         }
         selectedName.setText(selected.name());
-        selectedMeta.setText(selected.assetCode() + " · " + selected.modelCode() + " · " + selected.statusText());
+        selectedMeta.setText(selected.assetCode() + " · " + selected.modelCode() + " · " + selected.statusText()
+                + (selectedStudentFault == null ? "" : "\n来自学生报障 · 预约 #" + selectedStudentFault.reservationId()));
+    }
+
+    public void connectStudentFaultInbox(long count, Runnable refreshCount) {
+        refreshStudentFaultInbox = refreshCount;
+        showStudentFaultCount(count);
+    }
+
+    public void showStudentFaultCount(long count) {
+        studentFaultInboxButton.setText("待确认报障 " + count + " 件");
+        studentFaultInboxButton.setVisible(count > 0);
+        studentFaultInboxButton.setManaged(count > 0);
+    }
+
+    public void revealStudentFaultInbox() {
+        replacementPage.setVvalue(0);
+        studentFaultInboxButton.requestFocus();
+    }
+
+    @FXML private void showStudentFaultInbox() {
+        execute(service::pendingStudentFaultReports, reports -> {
+            showStudentFaultCount(reports.stream().map(row -> row.equipment().id()).distinct().count());
+            refreshStudentFaultInbox.run();
+            if (reports.isEmpty()) {
+                result.setText("暂无待确认的学生报障。");
+                return;
+            }
+            StudentFaultInboxDialog.pick(ownerWindow(), reports).ifPresent(choice -> {
+                if (choice.archive()) archiveRetiredReport(choice.report());
+                else useStudentFaultReport(choice.report());
+            });
+        }, error -> result.setText("读取待确认报障失败。" + BackgroundTasks.message(error)));
+    }
+
+    private void useStudentFaultReport(StudentFaultReport report) {
+        selectedStudentFault = report;
+        reportedForSelection = false;
+        reason.setText(report.reason());
+        updateWorkflow(1);
+        selectAsset(report.equipment());
+    }
+
+    private void archiveRetiredReport(StudentFaultReport report) {
+        var confirm = new Alert(Alert.AlertType.CONFIRMATION,
+                "器材 " + report.equipment().assetCode() + " 已退役。归档后该报障将退出待确认列表。",
+                ButtonType.OK, ButtonType.CANCEL);
+        if (ownerWindow() != null) confirm.initOwner(ownerWindow());
+        if (confirm.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
+        execute(() -> {
+            service.archiveRetiredStudentFault(report.id(), report.equipment().id());
+            return null;
+        }, ignored -> {
+            result.setText("已归档退役器材的学生报障。");
+            refreshStudentFaultInbox.run();
+        }, error -> {
+            result.setText("归档失败。" + BackgroundTasks.message(error));
+            refreshStudentFaultInbox.run();
+        });
     }
 
     private void filterAffected() {
@@ -221,13 +290,19 @@ public class ReplacementController implements AutoCloseable {
         if (confirm.showAndWait().orElse(ButtonType.CANCEL) != confirmType) return;
 
         long equipmentId = selected.id();
+        var studentFault = selectedStudentFault;
         result.setText("正在登记故障…");
-        execute(() -> service.reportFault(equipmentId, faultReason), this::showReceipt,
-                error -> result.setText("故障登记结果未确认，请刷新核对。" + BackgroundTasks.message(error)));
+        execute(() -> studentFault == null ? service.reportFault(equipmentId, faultReason)
+                : service.confirmStudentFault(studentFault.id(), equipmentId, faultReason), this::showReceipt, error -> {
+            result.setText("故障登记结果未确认，请刷新核对。" + BackgroundTasks.message(error));
+            if (studentFault != null) refreshStudentFaultInbox.run();
+        });
     }
 
     private void showReceipt(ReplacementService.FaultReceipt receipt) {
         reason.clear();
+        selectedStudentFault = null;
+        refreshStudentFaultInbox.run();
         reportedForSelection = true;
         selected = new EquipmentItem(selected.id(), selected.assetCode(), selected.name(), selected.modelCode(),
                 EquipmentStatus.MAINTENANCE);
@@ -282,6 +357,7 @@ public class ReplacementController implements AutoCloseable {
 
     private void updateActions() {
         pickEquipmentButton.setDisable(busy);
+        studentFaultInboxButton.setDisable(busy);
         boolean canClear = selected != null && !reportedForSelection;
         clearEquipmentButton.setVisible(canClear);
         clearEquipmentButton.setManaged(canClear);
