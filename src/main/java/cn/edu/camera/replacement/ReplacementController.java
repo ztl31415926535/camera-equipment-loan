@@ -11,6 +11,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
+import javafx.animation.PauseTransition;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.fxml.FXML;
@@ -29,6 +30,7 @@ import javafx.scene.control.TextArea;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.stage.Window;
+import javafx.util.Duration;
 
 public class ReplacementController implements AutoCloseable {
     enum ImpactFilter {
@@ -68,8 +70,9 @@ public class ReplacementController implements AutoCloseable {
     private StudentFaultReport selectedStudentFault;
     private Runnable refreshStudentFaultInbox = () -> {};
     private List<AffectedReservation> affected = List.of();
+    private final PauseTransition resetWorkflow = new PauseTransition(Duration.millis(850));
+    private String receiptMessage;
     private boolean previewReady;
-    private boolean reportedForSelection;
     private boolean busy;
     private boolean closed;
 
@@ -104,6 +107,7 @@ public class ReplacementController implements AutoCloseable {
         impactFilter.setValue(ImpactFilter.ALL);
         impactFilter.valueProperty().addListener((obs, old, current) -> filterAffected());
         filterAffected();
+        resetWorkflow.setOnFinished(event -> updateWorkflow(1));
         updateWorkflow(1);
         updateActions();
     }
@@ -127,8 +131,9 @@ public class ReplacementController implements AutoCloseable {
     }
 
     private void selectAsset(EquipmentItem equipment) {
-        if (selected == null || selected.id() != equipment.id()) {
-            reportedForSelection = false;
+        resetWorkflow.stop();
+        if (selected == null || selected.id() != equipment.id() || receiptMessage != null) {
+            receiptMessage = null;
             previewReady = false;
             affected = List.of();
             updateWorkflow(1);
@@ -141,7 +146,7 @@ public class ReplacementController implements AutoCloseable {
 
     @FXML
     private void clearEquipment() {
-        if (busy || selected == null || reportedForSelection) return;
+        if (busy || selected == null || receiptMessage != null) return;
         selected = null;
         clearStudentFaultSelection();
         previewReady = false;
@@ -162,12 +167,13 @@ public class ReplacementController implements AutoCloseable {
     @FXML
     private void refresh() {
         if (selected == null) return;
-        result.setText("正在核对受影响的预约…");
-        loadPreview(null);
+        result.setText(receiptMessage == null ? "正在核对受影响的预约…" : receiptMessage);
+        loadPreview();
     }
 
-    private void loadPreview(String receiptText) {
+    private void loadPreview() {
         long equipmentId = selected.id();
+        String receiptText = receiptMessage;
         previewReady = false;
         affected = List.of();
         filterAffected();
@@ -177,7 +183,7 @@ public class ReplacementController implements AutoCloseable {
             previewReady = true;
             updateEquipmentSummary();
             filterAffected();
-            updateWorkflow(reportedForSelection ? 3 : 2);
+            if (receiptText == null) updateWorkflow(2);
             updateActions();
             result.setText(receiptText == null
                     ? (affected.isEmpty() ? "核对完成，该器材没有未结束的受影响预约。" : "核对完成。请检查预约状态并填写故障原因。")
@@ -235,7 +241,6 @@ public class ReplacementController implements AutoCloseable {
 
     private void useStudentFaultReport(StudentFaultReport report) {
         selectedStudentFault = report;
-        reportedForSelection = false;
         reason.setText(report.reason());
         updateWorkflow(1);
         selectAsset(report.equipment());
@@ -272,7 +277,7 @@ public class ReplacementController implements AutoCloseable {
 
     @FXML
     private void reportFault() {
-        if (selected == null || !previewReady || busy) return;
+        if (selected == null || !previewReady || busy || receiptMessage != null) return;
         final String faultReason;
         try {
             faultReason = ReplacementService.requireReason(reason.getText());
@@ -308,16 +313,20 @@ public class ReplacementController implements AutoCloseable {
         reason.clear();
         selectedStudentFault = null;
         refreshStudentFaultInbox.run();
-        reportedForSelection = true;
         selected = new EquipmentItem(selected.id(), selected.assetCode(), selected.name(), selected.modelCode(),
                 EquipmentStatus.MAINTENANCE);
         updateEquipmentSummary();
-        String message = "故障已登记，器材已标为维修中。本次新增待换机 "
+        receiptMessage = "故障已登记，器材已标为维修中。本次新增待换机 "
                 + receipt.newlyWaiting() + " 条，另有 " + receipt.pendingAffected() + " 条待审批预约受影响。";
-        result.setText(message);
-        updateWorkflow(3);
+        result.setText(receiptMessage);
+        if (UiMotion.enabled()) {
+            updateWorkflow(3);
+            resetWorkflow.playFromStart();
+        } else {
+            updateWorkflow(1);
+        }
         UiMotion.playSuccessFocus(result);
-        loadPreview(message);
+        loadPreview();
     }
 
     @FXML
@@ -363,16 +372,16 @@ public class ReplacementController implements AutoCloseable {
     private void updateActions() {
         pickEquipmentButton.setDisable(busy);
         studentFaultInboxButton.setDisable(busy);
-        boolean canClear = selected != null && !reportedForSelection;
+        boolean canClear = selected != null && receiptMessage == null;
         clearEquipmentButton.setVisible(canClear);
         clearEquipmentButton.setManaged(canClear);
         clearEquipmentButton.setDisable(busy || !canClear);
         affectedReservations.setDisable(busy);
-        reason.setDisable(busy);
+        reason.setDisable(busy || receiptMessage != null);
         impactFilter.setDisable(busy || !previewReady);
         refreshButton.setDisable(busy || selected == null);
         historyButton.setDisable(busy);
-        reportFaultButton.setDisable(busy || !previewReady);
+        reportFaultButton.setDisable(busy || !previewReady || receiptMessage != null);
     }
 
     private Window ownerWindow() {
@@ -385,5 +394,6 @@ public class ReplacementController implements AutoCloseable {
 
     @Override public void close() {
         closed = true;
+        resetWorkflow.stop();
     }
 }

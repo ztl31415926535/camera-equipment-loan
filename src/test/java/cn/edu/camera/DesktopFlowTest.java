@@ -210,7 +210,10 @@ class DesktopFlowTest {
                 waitFor(()->javafx.stage.Window.getWindows().stream().anyMatch(w->w.getScene()!=null && w.getScene().getRoot() instanceof DialogPane));
                 fx(()->{var pane=(DialogPane)javafx.stage.Window.getWindows().stream().filter(w->w.getScene()!=null && w.getScene().getRoot() instanceof DialogPane).findFirst().orElseThrow().getScene().getRoot();((Button)pane.lookupButton(pane.getButtonTypes().stream().filter(t->t.getButtonData()==ButtonBar.ButtonData.OK_DONE).findFirst().orElseThrow())).fire();return null;});
                 waitFor(()->((TableView<?>)node("affectedReservations")).getItems().size()==1 && !node("affectedReservations").isDisabled());
+                waitFor(()->node("workflowStepOne").getStyleClass().contains("workflow-step-active"));
                 assertTrue(fx(()->((Label)node("result")).getText().contains("本次新增待换机 1 条")));
+                assertTrue(fx(()->node("reportFaultButton").isDisabled()));
+                assertEquals(1, fx(()->((TableView<?>)node("affectedReservations")).getItems().size()));
                 assertNull(fx(()->node("candidates")));
                 snapshot("05-replacement");
                 logout();login("student_demo","Student@123");
