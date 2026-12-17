@@ -42,6 +42,13 @@ class EquipmentPagerTest {
     }
 
     @Test
+    void visibleRowCountFollowsAvailableTableHeight() {
+        assertEquals(7, EquipmentPager.visibleRowCount(36 + 7 * 34 + 2, 36, 34, 2));
+        assertEquals(20, EquipmentPager.visibleRowCount(36 + 20 * 34 + 2, 36, 34, 2));
+        assertEquals(1, EquipmentPager.visibleRowCount(24, 36, 34, 2));
+    }
+
+    @Test
     void rejectsInvalidPageSize() {
         assertThrows(IllegalArgumentException.class, () -> EquipmentPager.pageCount(1, 0));
         assertThrows(IllegalArgumentException.class, () -> EquipmentPager.slice(items, 1, 0));

@@ -15,6 +15,14 @@ final class EquipmentPager {
         return (itemCount + pageSize - 1) / pageSize;
     }
 
+    static int visibleRowCount(double tableHeight, double headerHeight, double rowHeight, double frameHeight) {
+        if (rowHeight <= 0) {
+            throw new IllegalArgumentException("rowHeight must be positive");
+        }
+        return Math.max(1, (int) Math.floor(
+                (tableHeight - headerHeight - frameHeight) / rowHeight));
+    }
+
     static int clampPage(int page, int pageCount) {
         if (pageCount <= 0) {
             return 0;
