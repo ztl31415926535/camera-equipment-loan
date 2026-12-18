@@ -2,7 +2,7 @@
 
 [12 月 15 日四人分工与答辩准备](docs/12月15日四人分工与答辩准备.md) · 各模块任务、联调顺序及预答辩准备。
 
-[数据库与学生账号清单](docs/数据库与学生账号.md) · 完成 007 后可选导入 [008 课堂数据](database/008_student_catalog.sql)，包含 202 件器材、20 个学生账号和 391 条预约及借还记录。
+[数据库与学生账号清单](docs/数据库与学生账号.md) · 完成 007 后可选导入 [008 课堂数据](database/008_student_catalog.sql)，包含 202 件器材、20 个学生账号和 391 条预约及借还记录；加上基础数据，标准新库共 405 件器材。需要复现统计截图时，可再执行 [009 故障统计样本](database/009_fault_statistics_demo.sql)。
 
 四人协作的 Java 课程项目，JavaFX + Java 21 + JDBC + MySQL。
 已整合器材管理、学生预约、审批借还、故障换机四个分支，原始提交历史保留。
@@ -25,7 +25,7 @@
 
 1. 安装 JDK 21 和 MySQL 8.0.16 或以上版本，在 IDEA 中将项目 SDK、Maven Runner JRE 设为 JDK 21。
 2. 用 IDEA 打开本仓库根目录，加载 Maven 项目。
-3. 启动本机 MySQL。在 Workbench 中，空库依次执行 `database/001_schema.sql`、`002_demo_data.sql`、`004_login_and_faults.sql`、`005_reservation_group.sql`、`006_brand_and_catalog_copy.sql`、`007_equipment_catalog.sql`。已有旧库按顺序补 004~007，不要重跑 001。007 会补充约 200 件器材及分类参数，说明见 [器材数据与参数说明](docs/器材数据与参数说明.md)。
+3. 启动本机 MySQL。在 Workbench 中，空库依次执行 `database/001_schema.sql`、`002_demo_data.sql`、`004_login_and_faults.sql`、`005_reservation_group.sql`、`006_brand_and_catalog_copy.sql`、`007_equipment_catalog.sql`。需要课堂数据和统计样本时，再执行 `008_student_catalog.sql` 和可选的 `009_fault_statistics_demo.sql`。已有旧库按顺序补 004~007，不要重跑 001。007 会补充约 200 件器材及分类参数，说明见 [器材数据与参数说明](docs/器材数据与参数说明.md)。
 4. 复制 `config/db.example.properties` 为 `config/db.properties`，填写自己的数据库账号密码。运行账号需要五张业务表的 SELECT、INSERT、UPDATE 权限，以及 equipment 表的 DELETE 权限；建表升级请使用数据库管理员账号。
 5. 在 IDEA 右侧 Maven 面板双击 `Plugins → javafx → javafx:run`，或双击根目录 `run-app.cmd`。也可以在项目终端运行下面命令。
 
@@ -52,9 +52,9 @@ macOS/Linux 使用 `./mvnw javafx:run`。首次启动 Maven 需要联网下载�
 |---|---|---|
 | 1 号 | equipment | equipment.fxml |
 | 2 号 | booking、common/TimeWindow.java | booking.fxml |
-| 3 号 | checkout | checkout.fxml |
+| 3 号 | checkout、stats、calendar | checkout.fxml、statistics.fxml |
 | 4 号 | replacement | replacement.fxml |
-| 组长协调共享 | auth、common/Database.java、MainController、CameraLoanApp、model | login.fxml、main.fxml、styles/app.css |
+| 组长协调共享（3 号补登录入口、注册与角色校验） | auth、common/Database.java、MainController、CameraLoanApp、model | login.fxml、main.fxml、styles/app.css |
 
 每块保留 Controller（界面）、Service（业务）和 Repository（SQL）三层。学生端的换机按钮位于 2 号页面，实际换机规则调用 4 号 Service。
 
@@ -74,10 +74,12 @@ macOS/Linux 使用 `./mvnw javafx:run`。首次启动 Maven 需要联网下载�
 
 ## 当前范围
 
-这是能演示核心业务的课程桌面版。尚无自助注册、找回密码、邮件/短信提醒、跨网络服务端或安装包发布。已领用器材发生故障先人工回收；自动换机只处理已批准但尚未领用的预约。测试通过不代替四位成员亲自操作、理解代码和整理报告。
+这是能演示核心业务的课程桌面版。学生和管理员从各自入口登录，学生可自助注册，管理员仍使用固定演示身份。暂未提供找回密码、邮件/短信提醒、跨网络服务端或安装包发布。已领用器材发生故障先人工回收；自动换机只处理已批准但尚未领用的预约。测试通过不代替四位成员亲自操作、理解代码和整理报告。
 
 学生端升级分支说明：[2号学生端升级交付说明](docs/2号学生端升级交付说明.md)（含截图、运行方式和待同学对接内容）。
 
 最新整合说明：[2026-12-11合并记录](docs/2026-12-11合并记录.md)。已有数据库需执行005升级，学生页已接入日历和排行榜。
 
 最新预约页面：[2026-12-12预约页面调整](docs/2026-12-12预约页面调整.md)。更新后执行006升级脚本；品牌可在管理员器材编辑窗口填写。
+
+3 号 12 月 16 日收尾：[收尾记录与答辩材料](docs/3号收尾记录与答辩材料.md)（验收口径、测试结果、报告段落和截图） · [系统结构图（现状）](docs/系统结构图-现状.html)。

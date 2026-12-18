@@ -71,6 +71,9 @@
 .detail-key { -fx-text-fill: #566b7d; -fx-font-size: 12px; }
 .detail-value { -fx-text-fill: #173653; -fx-font-size: 13px; }
 .detail-long { -fx-text-fill: #173653; -fx-font-size: 13px; -fx-wrap-text: true; }
+.detail-scroll { -fx-background-color: transparent; -fx-padding: 0; }
+.detail-scroll > .viewport { -fx-background-color: transparent; }
+.detail-scroll > .corner { -fx-background-color: transparent; }
 .action-bar { -fx-spacing: 10; -fx-alignment: center-left; }
 .badge-id { -fx-font-size: 12px; -fx-text-fill: #566b7d; }
 .danger { -fx-background-color: #fdecea; -fx-text-fill: #8f2d26; }

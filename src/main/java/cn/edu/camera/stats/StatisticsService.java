@@ -1,6 +1,7 @@
 package cn.edu.camera.stats;
 
 import cn.edu.camera.common.Database;
+import cn.edu.camera.equipment.EquipmentService;
 import cn.edu.camera.model.EquipmentStatus;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -45,7 +46,7 @@ public final class StatisticsService {
             List<StatusSlice> statuses = statuses(connection);
             long equipmentTotal = count(connection, "SELECT COUNT(*) FROM equipment");
             long borrowTotal = borrowTotal(connection, since);
-            long faultTotal = count(connection, "SELECT COUNT(*) FROM fault_report");
+            long faultTotal = faultTotal(connection, since);
             long maintenanceTotal = count(connection,
                     "SELECT COUNT(*) FROM equipment WHERE status='MAINTENANCE'");
             List<EquipmentRank> topEquipment = topEquipment(connection, since);
@@ -63,8 +64,7 @@ public final class StatisticsService {
              ResultSet result = statement.executeQuery()) {
             while (result.next()) {
                 String category = result.getString(1);
-                rows.add(new CategorySlice(category == null || category.isBlank() ? "未分类" : category,
-                        result.getLong(2)));
+                rows.add(new CategorySlice(EquipmentService.categoryLabel(category), result.getLong(2)));
             }
         }
         return rows;
@@ -80,6 +80,18 @@ public final class StatisticsService {
             }
         }
         return rows;
+    }
+
+    private long faultTotal(Connection connection, LocalDateTime since) throws SQLException {
+        String sql = "SELECT COUNT(*) FROM fault_report"
+                + (since == null ? "" : " WHERE created_at >= ?");
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            if (since != null) statement.setObject(1, since);
+            try (ResultSet result = statement.executeQuery()) {
+                result.next();
+                return result.getLong(1);
+            }
+        }
     }
 
     private long borrowTotal(Connection connection, LocalDateTime since) throws SQLException {

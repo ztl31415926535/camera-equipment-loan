@@ -8,10 +8,9 @@ import java.io.File;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
-import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -19,38 +18,17 @@ import javafx.collections.transformation.FilteredList;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 
 /** 审批、领用、归还：单条操作 + 当前筛选导出 CSV。 */
 public class CheckoutController {
-    /** Screen filters; FINISHED groups every terminal state. */
-    private enum Filter {
-        ALL("全部", row -> true),
-        PENDING("待审批", row -> row.status() == ReservationStatus.PENDING),
-        APPROVED("已批准", row -> row.status() == ReservationStatus.APPROVED),
-        CHECKED_OUT("已领用", row -> row.status() == ReservationStatus.CHECKED_OUT),
-        REPLACEMENT("待换机", row -> row.status() == ReservationStatus.REPLACEMENT_REQUIRED),
-        FINISHED("已结束", row -> row.status() == ReservationStatus.RETURNED
-                || row.status() == ReservationStatus.REJECTED
-                || row.status() == ReservationStatus.CANCELLED);
-
-        final String label;
-        final Predicate<CheckoutReservation> predicate;
-
-        Filter(String label, Predicate<CheckoutReservation> predicate) {
-            this.label = label;
-            this.predicate = predicate;
-        }
-    }
-
     @FXML private TableView<CheckoutReservation> reservations;
     @FXML private TableColumn<CheckoutReservation, String> idColumn;
     @FXML private TableColumn<CheckoutReservation, String> studentColumn;
     @FXML private TableColumn<CheckoutReservation, String> equipmentColumn;
     @FXML private TableColumn<CheckoutReservation, String> timeColumn;
     @FXML private TableColumn<CheckoutReservation, String> statusColumn;
-    @FXML private TableColumn<CheckoutReservation, String> equipmentStatusColumn;
-    @FXML private TableColumn<CheckoutReservation, String> overdueColumn;
     @FXML private ToggleButton filterAll;
     @FXML private ToggleButton filterPending;
     @FXML private ToggleButton filterApproved;
@@ -66,6 +44,7 @@ public class CheckoutController {
     @FXML private Button exportButton;
     @FXML private Label feedback;
     @FXML private Label detailTitle;
+    @FXML private Label detailHint;
     @FXML private GridPane detailGrid;
     @FXML private Label detailStudent;
     @FXML private Label detailEquipment;
@@ -89,7 +68,7 @@ public class CheckoutController {
     private final ObservableList<CheckoutReservation> items = FXCollections.observableArrayList();
     private final FilteredList<CheckoutReservation> filtered = new FilteredList<>(items);
     private final ToggleGroup filters = new ToggleGroup();
-    private Filter filter = Filter.ALL;
+    private CheckoutFilter filter = CheckoutFilter.ALL;
     private boolean busy;
 
     @FXML private void initialize() {
@@ -104,17 +83,6 @@ public class CheckoutController {
                 setGraphic(row == null ? null : pill(row.status().label(), pillStyle(row.status())));
             }
         });
-        equipmentStatusColumn.setCellValueFactory(
-                c -> new ReadOnlyStringWrapper(c.getValue().equipmentStatusText()));
-        equipmentStatusColumn.setCellFactory(column -> new TableCell<>() {
-            @Override protected void updateItem(String value, boolean empty) {
-                super.updateItem(value, empty);
-                CheckoutReservation row = empty ? null : getTableRow().getItem();
-                setText(null);
-                setGraphic(row == null ? null : pill(row.equipmentStatus().label(),
-                        "pill-" + row.equipmentStatus().name().toLowerCase()));
-            }
-        });
         reservations.setRowFactory(view -> new TableRow<>() {
             @Override protected void updateItem(CheckoutReservation row, boolean empty) {
                 super.updateItem(row, empty);
@@ -122,6 +90,7 @@ public class CheckoutController {
                 if (!empty && row != null && row.overdue()) getStyleClass().add("overdue");
             }
         });
+        reservations.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         reservations.setItems(filtered);
         reservations.getSelectionModel().selectedItemProperty()
                 .addListener((observer, previous, current) -> showDetail(current));
@@ -131,8 +100,7 @@ public class CheckoutController {
     private void wireFilters() {
         var buttons = List.of(filterAll, filterPending, filterApproved, filterCheckedOut,
                 filterReplacement, filterFinished);
-        Filter[] values = {Filter.ALL, Filter.PENDING, Filter.APPROVED, Filter.CHECKED_OUT,
-                Filter.REPLACEMENT, Filter.FINISHED};
+        CheckoutFilter[] values = CheckoutFilter.values();
         for (int i = 0; i < buttons.size(); i++) {
             buttons.get(i).setToggleGroup(filters);
             buttons.get(i).setUserData(values[i]);
@@ -142,7 +110,7 @@ public class CheckoutController {
                 filters.selectToggle(previous);
                 return;
             }
-            filter = (Filter) current.getUserData();
+            filter = (CheckoutFilter) current.getUserData();
             applyFilter();
         });
         filters.selectToggle(filterAll);
@@ -154,12 +122,17 @@ public class CheckoutController {
         equipmentColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().equipmentLabel()));
         timeColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(
                 time(c.getValue().start()) + " → " + time(c.getValue().end())));
-        overdueColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().overdue() ? "是" : "否"));
-        overdueColumn.setCellFactory(column -> new TableCell<>() {
+        timeColumn.setCellFactory(column -> new TableCell<>() {
             @Override protected void updateItem(String value, boolean empty) {
                 super.updateItem(value, empty);
-                setText(empty ? null : value);
-                getStyleClass().remove("overdue-text");
+                CheckoutReservation row = empty ? null : getTableRow().getItem();
+                if (row == null) {
+                    setText(null);
+                    setGraphic(null);
+                    return;
+                }
+                setText(null);
+                setGraphic(new VBox(1, new Label(time(row.start())), new Label(time(row.end()))));
             }
         });
     }
@@ -181,7 +154,7 @@ public class CheckoutController {
     }
 
     private void applyFilter() {
-        filtered.setPredicate(filter.predicate);
+        filtered.setPredicate(filter::matches);
         countHint.setText("显示 " + filtered.size() + " / " + items.size() + " 条");
         exportButton.setDisable(busy || filtered.isEmpty());
         updateMetrics();
@@ -211,6 +184,8 @@ public class CheckoutController {
 
     private void showDetail(CheckoutReservation row) {
         boolean has = row != null;
+        detailHint.setVisible(!has);
+        detailHint.setManaged(!has);
         detailTitle.setText(has ? "预约 #" + row.id() : "未选择预约");
         detailStudent.setText(has ? row.studentName() : "—");
         detailEquipment.setText(has ? row.equipmentLabel() + "（" + row.modelCode() + "）" : "—");
@@ -295,16 +270,21 @@ public class CheckoutController {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("导出当前筛选的借还记录");
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("CSV 文件", "*.csv"));
-        chooser.setInitialFileName("借还记录_" + filter.name().toLowerCase() + "_"
+        chooser.setInitialFileName("借还记录_" + filter.name().toLowerCase(Locale.ROOT) + "_"
                 + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmm")) + ".csv");
         File file = chooser.showSaveDialog(reservations.getScene().getWindow());
         if (file == null) return;
         try {
-            ReservationCsv.write(file.toPath(), List.copyOf(filtered));
+            writeCurrentCsv(file.toPath());
             feedback.setText("已导出 " + filtered.size() + " 条记录：" + file.getAbsolutePath());
         } catch (Exception ex) {
             feedback.setText("导出失败：" + BackgroundTasks.message(ex));
         }
+    }
+
+    /** 导出表格当前显示的记录及顺序。 */
+    void writeCurrentCsv(java.nio.file.Path file) throws java.io.IOException {
+        ReservationCsv.write(file, List.copyOf(filtered));
     }
 
     private <T> void execute(Callable<T> operation, Consumer<T> onSuccess, String failurePrefix) {
