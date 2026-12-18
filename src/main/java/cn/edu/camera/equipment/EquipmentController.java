@@ -14,13 +14,11 @@ import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.concurrent.Task;
 import javafx.fxml.FXML;
-import javafx.geometry.Insets;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
-import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
@@ -29,16 +27,12 @@ import javafx.scene.control.TableRow;
 import javafx.scene.control.TextFormatter;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.MouseButton;
-import javafx.scene.chart.PieChart;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
-import cn.edu.camera.stats.Charts;
-import cn.edu.camera.stats.StatisticsService;
 
 /**
  * 1 号模块控制器：从 equipment 表读取器材并显示，同时负责新增、编辑、删除。
@@ -46,7 +40,7 @@ import cn.edu.camera.stats.StatisticsService;
  */
 public class EquipmentController {
 
-    private static final int PAGE_SIZE = 7;
+    private static final int DEFAULT_PAGE_SIZE = 7;
     private static final double TABLE_HEADER_HEIGHT = 36;
     private static final double TABLE_ROW_HEIGHT = 34;
     private static final double TABLE_FRAME_HEIGHT = 2;
@@ -74,7 +68,6 @@ public class EquipmentController {
     @FXML private StackPane messageBox;
     @FXML private HBox specFilterRow;
     @FXML private FlowPane specFilterPane;
-    @FXML private Button chartButton;
 
     private final EquipmentService service = new EquipmentService(cn.edu.camera.auth.UserSession.current().username());
     private List<Equipment> allItems = List.of();
@@ -83,6 +76,7 @@ public class EquipmentController {
     private Map<Long, Map<String, String>> specValues = Map.of();
     private final Map<String, ComboBox<String>> specControls = new LinkedHashMap<>();
     private int currentPage = 1;
+    private int pageSize = DEFAULT_PAGE_SIZE;
     private int totalPages;
     private boolean loading;
     private boolean filtering;
@@ -93,6 +87,8 @@ public class EquipmentController {
         configureColumns();
         configureCatalogFilters();
         configurePagination();
+        equipmentTable.heightProperty().addListener((observable, oldHeight, newHeight) ->
+                updatePageSizeForHeight(newHeight.doubleValue()));
         equipmentTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         equipmentTable.setPlaceholder(new Label("正在从数据库读取器材列表…"));
         equipmentTable.setRowFactory(table -> {
@@ -391,11 +387,10 @@ public class EquipmentController {
     }
 
     private void renderPage() {
-        totalPages = EquipmentPager.pageCount(filteredItems.size(), PAGE_SIZE);
+        totalPages = EquipmentPager.pageCount(filteredItems.size(), pageSize);
         currentPage = EquipmentPager.clampPage(currentPage, totalPages);
         equipmentTable.setItems(FXCollections.observableArrayList(
-                EquipmentPager.slice(filteredItems, currentPage, PAGE_SIZE)));
-        resizeTable();
+                EquipmentPager.slice(filteredItems, currentPage, pageSize)));
         if (totalPages == 0) {
             pageField.setText("");
             pageTotalLabel.setText("共 0 页");
@@ -406,13 +401,20 @@ public class EquipmentController {
         updatePageControls();
     }
 
-    /** 只给实际行数留高度，页尾不再显示空的表格项。 */
-    private void resizeTable() {
-        int rows = equipmentTable.getItems() == null ? 0 : equipmentTable.getItems().size();
-        double height = TABLE_HEADER_HEIGHT + Math.max(1, rows) * TABLE_ROW_HEIGHT + TABLE_FRAME_HEIGHT;
-        equipmentTable.setMinHeight(height);
-        equipmentTable.setPrefHeight(height);
-        equipmentTable.setMaxHeight(height);
+    /** 根据表格当前可用高度调整每页行数，让放大后的窗口显示更多器材。 */
+    private void updatePageSizeForHeight(double tableHeight) {
+        if (tableHeight <= 0) {
+            return;
+        }
+        int visibleRows = EquipmentPager.visibleRowCount(
+                tableHeight, TABLE_HEADER_HEIGHT, TABLE_ROW_HEIGHT, TABLE_FRAME_HEIGHT);
+        if (visibleRows == pageSize) {
+            return;
+        }
+        int firstVisibleIndex = Math.max(0, (currentPage - 1) * pageSize);
+        pageSize = visibleRows;
+        currentPage = firstVisibleIndex / pageSize + 1;
+        renderPage();
     }
 
     @FXML
@@ -485,7 +487,7 @@ public class EquipmentController {
         if (index < 0) {
             return;
         }
-        int targetPage = EquipmentPager.pageOfIndex(index, PAGE_SIZE);
+        int targetPage = EquipmentPager.pageOfIndex(index, pageSize);
         if (targetPage != currentPage) {
             currentPage = targetPage;
             renderPage();
@@ -544,58 +546,6 @@ public class EquipmentController {
             case NONE -> {
             }
         }
-    }
-
-    /** 查询区域的统计入口：每次打开都按当前筛选结果重算，和表格保持同一口径。 */
-    @FXML
-    private void showStatistics() {
-        if (loading) {
-            return;
-        }
-        Dialog<Void> dialog = new Dialog<>();
-        dialog.setTitle("器材统计");
-        Window owner = ownerWindow();
-        if (owner != null) {
-            dialog.initOwner(owner);
-        }
-        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
-        dialog.getDialogPane().getStylesheets().add(
-                getClass().getResource("/styles/app.css").toExternalForm());
-        dialog.getDialogPane().getStylesheets().add(
-                getClass().getResource("/styles/upgrade.css").toExternalForm());
-        dialog.getDialogPane().setPrefSize(940, 470);
-
-        VBox content = new VBox(10);
-        content.setPadding(new Insets(6, 4, 4, 4));
-        Label scope = new Label("当前筛选共 " + filteredItems.size() + " 件器材");
-        scope.getStyleClass().add("muted");
-        content.getChildren().add(scope);
-
-        if (filteredItems.isEmpty()) {
-            Label empty = new Label("当前筛选没有器材，暂无统计。");
-            empty.getStyleClass().add("muted");
-            content.getChildren().add(empty);
-        } else {
-            HBox charts = new HBox(14);
-            charts.getChildren().addAll(
-                    chartPanel("类别分布", Charts.categoryPie(
-                            EquipmentStatistics.categorySlices(filteredItems))),
-                    chartPanel("状态分布", Charts.statusPie(
-                            EquipmentStatistics.statusSlices(filteredItems))));
-            content.getChildren().add(charts);
-        }
-        dialog.getDialogPane().setContent(content);
-        dialog.showAndWait();
-    }
-
-    private VBox chartPanel(String title, PieChart chart) {
-        Label label = new Label(title);
-        label.getStyleClass().add("section-title");
-        chart.setPrefWidth(430);
-        VBox box = new VBox(6, label, chart);
-        box.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(box, Priority.ALWAYS);
-        return box;
     }
 
     @FXML
@@ -790,7 +740,6 @@ public class EquipmentController {
         importButton.setDisable(loading);
         exportButton.setDisable(loading);
         templateButton.setDisable(loading);
-        chartButton.setDisable(loading);
         updatePageControls();
     }
 

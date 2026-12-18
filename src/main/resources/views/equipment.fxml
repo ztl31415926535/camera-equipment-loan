@@ -10,7 +10,6 @@
 <?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.geometry.Insets?>
@@ -30,11 +29,6 @@
       <Button text="重置" onAction="#resetFilters" styleClass="ghost"/>
       <Button fx:id="refreshButton" text="刷新" onAction="#reload" styleClass="ghost"/>
       <Button text="查询" onAction="#reload" styleClass="primary"/>
-      <Button fx:id="chartButton" text="统计图表" onAction="#showStatistics" styleClass="ghost">
-        <tooltip>
-          <Tooltip text="按当前筛选结果查看类别、状态分布饼图"/>
-        </tooltip>
-      </Button>
     </HBox>
     <HBox fx:id="specFilterRow" alignment="CENTER_LEFT" spacing="10" visible="false" managed="false">
       <Label text="参数筛选" styleClass="muted" minWidth="64"/>
@@ -63,7 +57,8 @@
       </StackPane>
       <Label fx:id="summaryLabel" text="正在统计…" styleClass="summary-chip"/>
     </HBox>
-    <TableView fx:id="equipmentTable" styleClass="compact-table" fixedCellSize="34">
+    <TableView fx:id="equipmentTable" styleClass="compact-table" fixedCellSize="34"
+               minHeight="0" VBox.vgrow="ALWAYS">
       <placeholder>
         <Label text="正在从数据库读取器材列表…"/>
       </placeholder>
@@ -74,7 +69,6 @@
         <TableColumn fx:id="modelCodeColumn" text="型号" prefWidth="330"/>
       </columns>
     </TableView>
-    <Region VBox.vgrow="ALWAYS" minHeight="0"/>
     <GridPane hgap="12">
       <columnConstraints>
         <ColumnConstraints percentWidth="50"/>
