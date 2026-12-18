@@ -42,11 +42,13 @@ public class BookingService {
         }
     }
 
-    public record MaintenanceNotice(long reservationId, String name, java.time.LocalDateTime start) {}
+    public record MaintenanceImpact(long pending, long waiting) {
+        public long total() { return pending + waiting; }
+    }
 
-    public List<MaintenanceNotice> pendingMaintenance() throws SQLException {
+    public MaintenanceImpact maintenanceImpact() throws SQLException {
         try (var connection = connections.open()) {
-            return repository.pendingMaintenance(connection, repository.studentId(connection, username));
+            return repository.maintenanceImpact(connection, repository.studentId(connection, username));
         }
     }
 

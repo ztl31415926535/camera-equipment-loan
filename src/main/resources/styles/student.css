@@ -11,6 +11,14 @@
 .student-page .button:hover { -fx-background-color: #dce7f6; }
 .student-page .student-primary { -fx-background-color: #315fba; -fx-text-fill: white; }
 .student-page .student-primary:hover { -fx-background-color: #244d9b; }
+.student-page .button.student-report {
+    -fx-background-color: #fff7e8;
+    -fx-text-fill: #774500;
+    -fx-border-color: #e8cca0;
+    -fx-border-radius: 6;
+}
+.student-page .button.student-report:hover { -fx-background-color: #ffedce; }
+.student-page .button.student-report:focused { -fx-border-color: #9d661c; }
 .student-page .button:disabled { -fx-opacity: 0.55; }
 .student-page .text-field, .student-page .text-area, .student-page .combo-box, .student-page .date-picker { -fx-border-color: #d5deeb; -fx-background-color: white; -fx-text-fill: #26374b; }
 .student-page .text-area .content { -fx-background-color: white; }
@@ -29,3 +37,19 @@
 .booking-form .student-notice { -fx-padding: 6 10; }
 #equipmentTable .table-row-cell:filled { -fx-cursor: hand; }
 #equipmentTable .table-row-cell:filled:hover { -fx-background-color: #edf5fc; }
+.student-fault-banner {
+    -fx-cursor: hand;
+    -fx-background-color: rgba(255, 225, 176, 0.58);
+    -fx-background-radius: 10;
+    -fx-border-color: #efd5af;
+    -fx-border-radius: 10;
+    -fx-padding: 12 16;
+}
+.student-fault-title {
+    -fx-text-fill: #69430f;
+    -fx-font-weight: bold;
+    -fx-font-size: 14px;
+}
+.student-fault-text, .student-fault-banner .hyperlink {
+    -fx-text-fill: #78531e;
+}

@@ -19,14 +19,15 @@
 - 管理员批准、拒绝、领用登记、归还验收，保存审批意见和实际操作时间。
 - 故障登记联动未领用的已批准预约；保存故障原因，推荐同型号且原时段可用的器材。
 - 学生确认自己的换机申请，保存换机历史；提交时重新验证并发占用情况。
+- 学生可为本人已领用的器材报障。管理员在待确认队列查看并登记，系统保留提交人与处理记录。
 - 相邻时段可预约，重叠批准被拦截；未归还器材不能再次发放。
 
 ## 首次运行
 
 1. 安装 JDK 21 和 MySQL 8.0.16 或以上版本，在 IDEA 中将项目 SDK、Maven Runner JRE 设为 JDK 21。
 2. 用 IDEA 打开本仓库根目录，加载 Maven 项目。
-3. 启动本机 MySQL。在 Workbench 中，空库依次执行 `database/001_schema.sql`、`002_demo_data.sql`、`004_login_and_faults.sql`、`005_reservation_group.sql`、`006_brand_and_catalog_copy.sql`、`007_equipment_catalog.sql`。需要课堂数据和统计样本时，再执行 `008_student_catalog.sql` 和可选的 `009_fault_statistics_demo.sql`。已有旧库按顺序补 004~007，不要重跑 001。007 会补充约 200 件器材及分类参数，说明见 [器材数据与参数说明](docs/器材数据与参数说明.md)。
-4. 复制 `config/db.example.properties` 为 `config/db.properties`，填写自己的数据库账号密码。运行账号需要五张业务表的 SELECT、INSERT、UPDATE 权限，以及 equipment 表的 DELETE 权限；建表升级请使用数据库管理员账号。
+3. 启动本机 MySQL。在 Workbench 中，空库依次执行 `database/001_schema.sql`、`002_demo_data.sql`、`004_login_and_faults.sql`、`005_reservation_group.sql`、`006_brand_and_catalog_copy.sql`、`007_equipment_catalog.sql`、`009_student_fault_reports.sql`。已有旧库只补尚未执行的升级脚本，不要重跑 001。课堂数据可选用 008_student_catalog.sql 和 009_fault_statistics_demo.sql。已升级到 007 的库请补 009_student_fault_reports.sql，启用学生报障。007 会补充约 200 件器材及分类参数，说明见 [器材数据与参数说明](docs/器材数据与参数说明.md)。
+4. 复制 `config/db.example.properties` 为 `config/db.properties`，填写自己的数据库账号密码。运行账号需要业务表的 SELECT、INSERT、UPDATE 权限（包括新增的 `student_fault_report`），以及 equipment 表的 DELETE 权限。建表升级请使用数据库管理员账号。
 5. 在 IDEA 右侧 Maven 面板双击 `Plugins → javafx → javafx:run`，或双击根目录 `run-app.cmd`。也可以在项目终端运行下面命令。
 
 ```powershell

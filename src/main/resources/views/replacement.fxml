@@ -2,80 +2,87 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<VBox xmlns:fx="http://javafx.com/fxml/1"
-      fx:controller="cn.edu.camera.replacement.ReplacementController" spacing="14" styleClass="page">
-  <padding><Insets top="22" right="26" bottom="22" left="26"/></padding>
-  <VBox styleClass="page-header">
-    <Label text="故障与换机" styleClass="page-title"/>
-
-  </VBox>
-
-  <HBox spacing="12" styleClass="workflow-steps">
-    <HBox fx:id="workflowStepOne" styleClass="workflow-step">
-      <Label text="1" styleClass="step-number"/>
-      <Label text="选择并登记故障" styleClass="step-label"/>
-    </HBox>
-    <Region fx:id="workflowLineOne" styleClass="workflow-line" minHeight="2" prefHeight="2" maxHeight="2" HBox.hgrow="ALWAYS"/>
-    <HBox fx:id="workflowStepTwo" styleClass="workflow-step">
-      <Label text="2" styleClass="step-number"/>
-      <Label text="选择受影响预约" styleClass="step-label"/>
-    </HBox>
-    <Region fx:id="workflowLineTwo" styleClass="workflow-line" minHeight="2" prefHeight="2" maxHeight="2" HBox.hgrow="ALWAYS"/>
-    <HBox fx:id="workflowStepThree" styleClass="workflow-step">
-      <Label text="3" styleClass="step-number"/>
-      <Label text="查看可用替代器材" styleClass="step-label"/>
-    </HBox>
-  </HBox>
-
-  <VBox spacing="10" styleClass="section-card">
+<ScrollPane fx:id="replacementPage" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="cn.edu.camera.replacement.ReplacementController"
+            fitToWidth="true" fitToHeight="true" hbarPolicy="NEVER" styleClass="replacement-scroll"
+            stylesheets="@../styles/replacement.css">
+  <VBox spacing="12" styleClass="page">
+    <padding><Insets top="18" right="22" bottom="18" left="22"/></padding>
     <HBox alignment="CENTER_LEFT" spacing="10">
-      <Label text="登记故障" styleClass="section-title"/>
+      <Label text="故障与换机" styleClass="page-title"/>
+      <Button fx:id="studentFaultInboxButton" visible="false" managed="false"
+              styleClass="warning" onAction="#showStudentFaultInbox"/>
       <Region HBox.hgrow="ALWAYS"/>
       <Button fx:id="refreshButton" text="刷新" onAction="#refresh" styleClass="ghost"/>
       <Button fx:id="historyButton" text="故障与换机记录" onAction="#showHistory" styleClass="ghost"/>
     </HBox>
-    <HBox spacing="10" alignment="CENTER_LEFT">
-      <Label text="故障器材" styleClass="field-label"/>
-      <ComboBox fx:id="faultyEquipment" promptText="请选择器材"
-                maxWidth="1.7976931348623157E308" HBox.hgrow="ALWAYS"/>
-    </HBox>
-    <VBox spacing="7">
-      <Label text="故障原因" styleClass="field-label"/>
-      <TextArea fx:id="reason" promptText="填写故障原因或换机说明（最多 500 字）"
-                prefRowCount="2" wrapText="true"/>
-    </VBox>
-    <HBox spacing="10" alignment="CENTER_LEFT">
-      <Button fx:id="reportFaultButton" text="登记故障并查找受影响预约"
-              onAction="#reportFault" disable="true" styleClass="warning"/>
-      <Label fx:id="result" text="正在读取器材…" wrapText="true" HBox.hgrow="ALWAYS" maxWidth="Infinity" styleClass="status-strip"/>
-    </HBox>
-  </VBox>
 
-  <SplitPane dividerPositions="0.62" VBox.vgrow="ALWAYS">
-    <items>
-      <VBox spacing="9" styleClass="data-card">
-        <Label text="等待换机的预约" styleClass="section-title"/>
-        <TableView fx:id="affectedReservations" VBox.vgrow="ALWAYS" prefHeight="330">
-          <columns>
-            <TableColumn fx:id="reservationIdColumn" text="编号" prefWidth="55"/>
-            <TableColumn fx:id="studentColumn" text="学生" prefWidth="90"/>
-            <TableColumn fx:id="oldEquipmentColumn" text="原器材" prefWidth="155"/>
-            <TableColumn fx:id="startColumn" text="借出" prefWidth="135"/>
-            <TableColumn fx:id="endColumn" text="归还" prefWidth="135"/>
-            <TableColumn fx:id="purposeColumn" text="用途" prefWidth="210"/>
-          </columns>
-        </TableView>
-      </VBox>
-      <VBox spacing="9" styleClass="data-card">
-        <Label text="同型号可用替代器材" styleClass="section-title"/>
-        <TableView fx:id="candidates" VBox.vgrow="ALWAYS" prefHeight="270">
-          <columns>
-            <TableColumn fx:id="candidateCodeColumn" text="编号" prefWidth="90"/>
-            <TableColumn fx:id="candidateNameColumn" text="名称" prefWidth="130"/>
-            <TableColumn fx:id="candidateModelColumn" text="型号" prefWidth="120"/>
-          </columns>
-        </TableView>
-      </VBox>
-    </items>
-  </SplitPane>
-</VBox>
+    <HBox spacing="12" styleClass="workflow-steps">
+      <HBox fx:id="workflowStepOne" styleClass="workflow-step">
+        <Label text="1" styleClass="step-number"/>
+        <Label text="选择器材" styleClass="step-label"/>
+      </HBox>
+      <StackPane styleClass="replacement-track" HBox.hgrow="ALWAYS">
+        <Region fx:id="workflowLineOne" styleClass="workflow-line"/>
+      </StackPane>
+      <HBox fx:id="workflowStepTwo" styleClass="workflow-step">
+        <Label text="2" styleClass="step-number"/>
+        <Label text="核对影响并登记" styleClass="step-label"/>
+      </HBox>
+      <StackPane styleClass="replacement-track" HBox.hgrow="ALWAYS">
+        <Region fx:id="workflowLineTwo" styleClass="workflow-line"/>
+      </StackPane>
+      <HBox fx:id="workflowStepThree" styleClass="workflow-step">
+        <Label text="3" styleClass="step-number"/>
+        <Label text="跟进预约" styleClass="step-label"/>
+      </HBox>
+    </HBox>
+
+    <VBox spacing="10" styleClass="section-card">
+      <Label text="登记故障" styleClass="section-title"/>
+      <HBox spacing="16">
+        <VBox spacing="5" minWidth="256" prefWidth="310" maxWidth="360" styleClass="replacement-asset">
+          <Label fx:id="selectedName" text="尚未选择故障器材" wrapText="true" styleClass="replacement-asset-name"/>
+          <Label fx:id="selectedMeta" visible="false" managed="false" wrapText="true" styleClass="muted"/>
+          <HBox spacing="8">
+            <Button fx:id="pickEquipmentButton" text="选择器材" onAction="#pickEquipment" styleClass="ghost"/>
+            <Button fx:id="clearEquipmentButton" text="取消选择" onAction="#clearEquipment"
+                    visible="false" managed="false" styleClass="ghost"/>
+          </HBox>
+        </VBox>
+        <VBox spacing="6" minWidth="0" HBox.hgrow="ALWAYS">
+          <Label text="故障原因" styleClass="field-label"/>
+          <TextArea fx:id="reason" promptText="例如：镜头无法对焦（最多 500 字）"
+                    prefRowCount="2" minHeight="58" wrapText="true" VBox.vgrow="ALWAYS"/>
+        </VBox>
+      </HBox>
+      <HBox spacing="12" alignment="CENTER_RIGHT">
+        <Label fx:id="result" text="选择器材后，可预览受影响的预约。" wrapText="true"
+               minWidth="0" maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="replacement-feedback"/>
+        <Button fx:id="reportFaultButton" text="登记故障" onAction="#reportFault"
+                minWidth="110" disable="true" styleClass="warning"/>
+      </HBox>
+    </VBox>
+
+    <VBox spacing="9" styleClass="data-card" VBox.vgrow="ALWAYS">
+      <HBox spacing="10" alignment="CENTER_LEFT">
+        <Label text="受影响的预约" styleClass="section-title"/>
+        <Label fx:id="impactSummary" styleClass="muted"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Label text="审批状态" styleClass="field-label"/>
+        <ComboBox fx:id="impactFilter" prefWidth="132" accessibleText="按审批状态筛选受影响的预约"/>
+      </HBox>
+      <TableView fx:id="affectedReservations" styleClass="replacement-table" VBox.vgrow="ALWAYS"
+                 minHeight="180" prefHeight="228">
+        <columns>
+          <TableColumn fx:id="reservationIdColumn" text="编号" prefWidth="65" minWidth="54" maxWidth="82"/>
+          <TableColumn fx:id="studentColumn" text="学生" prefWidth="142" minWidth="94" maxWidth="215"/>
+          <TableColumn fx:id="timeColumn" text="借出 / 归还时间" prefWidth="204" minWidth="166" maxWidth="250"/>
+          <TableColumn fx:id="reservationStatusColumn" text="当前状态" prefWidth="105" minWidth="88" maxWidth="154"/>
+          <TableColumn fx:id="purposeColumn" text="用途" prefWidth="250" minWidth="130"/>
+        </columns>
+      </TableView>
+    </VBox>
+
+  </VBox>
+</ScrollPane>
