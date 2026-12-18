@@ -22,7 +22,32 @@ import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 
 /** 审批、领用、归还：单条操作 + 当前筛选导出 CSV。 */
-public class CheckoutController {
+public class CheckoutController implements AutoCloseable {
+    private final javafx.animation.PauseTransition expiryTimer = new javafx.animation.PauseTransition();
+    private boolean closed;
+
+    @Override public void close() {
+        closed = true;
+        expiryTimer.stop();
+    }
+
+    private void scheduleExpiry() {
+        expiryTimer.stop();
+        if (closed) return;
+        var now = LocalDateTime.now();
+        items.stream().filter(r -> r.status() == ReservationStatus.APPROVED && r.end().isAfter(now))
+                .map(CheckoutReservation::end).min(LocalDateTime::compareTo).ifPresent(end -> {
+            long delay = java.time.Duration.between(now, end).toMillis() + 1;
+            expiryTimer.setDuration(javafx.util.Duration.millis(delay));
+            expiryTimer.setOnFinished(event -> {
+                applyFilter();
+                reservations.refresh();
+                if (selected() != null && selected().expired()) showDetail(selected());
+            });
+            expiryTimer.playFromStart();
+        });
+    }
+
     @FXML private TableView<CheckoutReservation> reservations;
     @FXML private TableColumn<CheckoutReservation, String> idColumn;
     @FXML private TableColumn<CheckoutReservation, String> studentColumn;
@@ -80,7 +105,7 @@ public class CheckoutController {
                 super.updateItem(value, empty);
                 CheckoutReservation row = empty ? null : getTableRow().getItem();
                 setText(null);
-                setGraphic(row == null ? null : pill(row.status().label(), pillStyle(row.status())));
+                setGraphic(row == null ? null : row.expired() ? pill("已过期", pillStyle(ReservationStatus.CANCELLED)) : pill(row.status().label(), pillStyle(row.status())));
             }
         });
         reservations.setRowFactory(view -> new TableRow<>() {
@@ -154,6 +179,7 @@ public class CheckoutController {
     }
 
     private void applyFilter() {
+        scheduleExpiry();
         filtered.setPredicate(filter::matches);
         countHint.setText("显示 " + filtered.size() + " / " + items.size() + " 条");
         exportButton.setDisable(busy || filtered.isEmpty());
@@ -164,7 +190,7 @@ public class CheckoutController {
         metricPending.setText(Long.toString(items.stream()
                 .filter(row -> row.status() == ReservationStatus.PENDING).count()));
         metricApproved.setText(Long.toString(items.stream()
-                .filter(row -> row.status() == ReservationStatus.APPROVED).count()));
+                .filter(row -> row.awaitingPickup()).count()));
         metricCheckedOut.setText(Long.toString(items.stream()
                 .filter(row -> row.status() == ReservationStatus.CHECKED_OUT).count()));
         long overdue = items.stream().filter(CheckoutReservation::overdue).count();
@@ -214,7 +240,7 @@ public class CheckoutController {
             noteLabel.setText("操作备注");
             note.setPromptText("当前状态无需填写备注。");
             noteHint.setText(switch (row.status()) {
-                case APPROVED -> "器材有故障请先到故障与换机页处理。";
+                case APPROVED -> row.expired() ? "借用时段已结束，未领用。" : "器材有故障请先到故障与换机页处理。";
                 case REPLACEMENT_REQUIRED -> "该预约等待换机。";
                 case RETURNED, REJECTED, CANCELLED -> "该记录已结束。";
                 default -> "";
@@ -226,7 +252,7 @@ public class CheckoutController {
     private void updateButtons() {
         CheckoutReservation row = selected();
         boolean pending = row != null && row.status() == ReservationStatus.PENDING && !busy;
-        boolean approved = row != null && row.status() == ReservationStatus.APPROVED && !busy;
+        boolean approved = row != null && row.awaitingPickup() && !busy;
         boolean checkedOut = row != null && row.status() == ReservationStatus.CHECKED_OUT && !busy;
         approveButton.setDisable(!pending);
         rejectButton.setDisable(!pending);

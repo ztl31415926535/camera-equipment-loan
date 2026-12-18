@@ -7,10 +7,10 @@ import java.util.function.Predicate;
 enum CheckoutFilter {
     ALL("全部", row -> true),
     PENDING("待审批", row -> row.status() == ReservationStatus.PENDING),
-    APPROVED("已批准", row -> row.status() == ReservationStatus.APPROVED),
+    APPROVED("已批准", CheckoutReservation::awaitingPickup),
     CHECKED_OUT("已领用", row -> row.status() == ReservationStatus.CHECKED_OUT),
     REPLACEMENT("待换机", row -> row.status() == ReservationStatus.REPLACEMENT_REQUIRED),
-    FINISHED("已结束", row -> row.status() == ReservationStatus.RETURNED
+    FINISHED("已结束", row -> row.expired() || row.status() == ReservationStatus.RETURNED
             || row.status() == ReservationStatus.REJECTED
             || row.status() == ReservationStatus.CANCELLED);
 

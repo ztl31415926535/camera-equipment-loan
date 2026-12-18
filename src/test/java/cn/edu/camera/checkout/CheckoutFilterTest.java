@@ -14,10 +14,28 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class CheckoutFilterTest {
     private static CheckoutReservation row(long id,ReservationStatus status) {
-        LocalDateTime time=LocalDateTime.of(2026,12,20,14,0);
+        return row(id,status,LocalDateTime.now().plusDays(1));
+    }
+
+    private static CheckoutReservation row(long id,ReservationStatus status,LocalDateTime time) {
         return new CheckoutReservation(id,2,"学生",3,"CAM-01","相机","CAMERA",
                 EquipmentStatus.AVAILABLE,time,time.plusHours(2),"拍摄",status,
                 null,null,null,null,null);
+    }
+
+    @Test
+    void expiredApprovalMovesToFinishedButUnreturnedLoanStaysOpen() {
+        var start = LocalDateTime.now().minusDays(1);
+        var expired = row(1, ReservationStatus.APPROVED, start);
+        var loan = row(2, ReservationStatus.CHECKED_OUT, start);
+        var rows = List.of(expired, loan);
+        assertEquals(false, expired.expiredAt(expired.end().minusNanos(1)));
+        assertEquals(true, expired.expiredAt(expired.end()));
+        assertEquals("已过期 · 未领用", expired.statusText());
+        assertEquals(List.of(), matched(rows, CheckoutFilter.APPROVED));
+        assertEquals(List.of(1L), matched(rows, CheckoutFilter.FINISHED));
+        assertEquals(List.of(2L), matched(rows, CheckoutFilter.CHECKED_OUT));
+        assertEquals(true, loan.overdue());
     }
 
     @Test

@@ -28,9 +28,21 @@ public record CheckoutReservation(
         return assetCode + " · " + equipmentName;
     }
 
+    boolean expiredAt(LocalDateTime now) {
+        return status == ReservationStatus.APPROVED && !end.isAfter(now);
+    }
+
+    public boolean expired() {
+        return expiredAt(LocalDateTime.now());
+    }
+
+    public boolean awaitingPickup() {
+        return status == ReservationStatus.APPROVED && !expired();
+    }
+
     public String statusText() {
         return switch (status) {
-            case APPROVED -> "已批准 · 待领用";
+            case APPROVED -> expired() ? "已过期 · 未领用" : "已批准 · 待领用";
             case CHECKED_OUT -> "已领用 · 待归还";
             default -> status.label();
         };
