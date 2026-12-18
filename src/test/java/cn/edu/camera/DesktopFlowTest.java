@@ -54,6 +54,22 @@ class DesktopFlowTest {
     private void openEquipment(boolean last) throws Exception {
         openRow("#equipmentTable",last);
     }
+    private void awaitMetrics(boolean recent) throws Exception {
+        var data = new cn.edu.camera.stats.StatisticsService().load(recent);
+        waitFor(() -> Long.toString(data.equipmentTotal()).equals(((Label)node("metricEquipment")).getText())
+                && Long.toString(data.maintenanceTotal()).equals(((Label)node("metricMaintenance")).getText())
+                && Long.toString(data.borrowTotal()).equals(((Label)node("metricBorrows")).getText())
+                && Long.toString(data.faultTotal()).equals(((Label)node("metricFaults")).getText()));
+    }
+    private void openRanking() throws Exception {
+        waitFor(() -> node("rankingSlot").lookup(".rank-interactive") != null);
+        fx(() -> {
+            var row = node("rankingSlot").lookup(".rank-interactive");
+            row.fireEvent(mouse(javafx.scene.input.MouseEvent.MOUSE_CLICKED, row.localToScene(8,8)));
+            return null;
+        });
+        waitFor(() -> bookingPopup()!=null && node("reservationCalendar")!=null);
+    }
     private void openRow(String selector, boolean last) throws Exception {
         fx(() -> {
             stage.getScene().getRoot().layout();
@@ -69,6 +85,16 @@ class DesktopFlowTest {
         assertTrue(fx(() -> ((TextArea)node("purpose")).getText().isEmpty() && node("submitButton").isDisabled()));
     }
     private void click(String id) throws Exception {fx(()->{((Button)node(id)).fire();return null;});}
+    private void assertCheckoutActions(String... buttons) throws Exception {
+        var expected = java.util.Set.of(buttons);
+        fx(() -> {
+            for (String id : java.util.List.of("approveButton", "rejectButton", "checkoutButton", "returnButton")) {
+                var button = node(id);
+                assertEquals(expected.contains(id), !button.isDisabled(), id);
+            }
+            return null;
+        });
+    }
     private void snapshot(String name) throws Exception {
         fx(()->{
             var root=(bookingPopup()==null?stage:bookingPopup()).getScene().getRoot();root.applyCss();root.layout();var image=root.snapshot(null,null);
@@ -230,12 +256,23 @@ class DesktopFlowTest {
                     return null;}); choosePeriod();click("submitButton");
                 waitFor(()->bookingPopup()==null && ((Label)node("result")).getText().contains("已提交"));assertNull(fx(()->node("purpose")));assertNull(fx(()->((TableView<?>)node("equipmentTable")).getSelectionModel().getSelectedItem()));snapshot("02-booking"); click("myBookingsButton"); waitFor(()->((TableView<?>)node("bookings")).getItems().size()==1);
                 logout();login("admin_demo","Admin@123");
-                waitFor(()->((TableView<?>)node("equipmentTable")).getItems().size()==3);snapshot("03-equipment"); click("statisticsButton");waitFor(()->!node("refreshButton").isDisabled());assertEquals("3",fx(()->((Label)node("metricEquipment")).getText()),fx(()->((Label)node("feedback")).getText()));snapshot("07-statistics");
+                waitFor(()->((TableView<?>)node("equipmentTable")).getItems().size()==3);
+                snapshot("03-equipment");
+                click("statisticsButton");
+                waitFor(()->!node("refreshButton").isDisabled()
+                        && "3".equals(((Label)node("metricEquipment")).getText()));
+                snapshot("07-statistics");
                 click("checkoutNavButton");waitFor(()->((TableView<?>)node("reservations")).getItems().size()==1);
                 assertTrue(fx(()->node("detailHint").isVisible()));
-                fx(()->{((TableView<?>)node("reservations")).getSelectionModel().selectFirst();return null;});click("approveButton");
-                waitFor(()->!node("checkoutButton").isDisabled());click("checkoutButton");
+                assertCheckoutActions();
+                fx(()->{((TableView<?>)node("reservations")).getSelectionModel().selectFirst();return null;});
+                assertCheckoutActions("approveButton", "rejectButton");
+                click("approveButton");
+                waitFor(()->!node("checkoutButton").isDisabled());
+                assertCheckoutActions("checkoutButton");
+                click("checkoutButton");
                 waitFor(()->!node("returnButton").isDisabled());
+                assertCheckoutActions("returnButton");
                 fx(()->{((TextArea)node("note")).setText("电池、存储卡、充电器齐全");return null;});click("returnButton");
                 waitFor(()->((TableView<CheckoutReservation>)node("reservations")).getItems().getFirst().status().name().equals("RETURNED"));snapshot("04-checkout");
                 assertCheckoutLayout("默认窗口");
@@ -251,11 +288,10 @@ class DesktopFlowTest {
                 logout();login("student_demo","Student@123");click("myBookingsButton"); waitFor(()->!node("refreshButton").isDisabled()); fx(()->{((ComboBox<cn.edu.camera.booking.StudentFilters.Scope>)node("scope")).setValue(cn.edu.camera.booking.StudentFilters.Scope.ALL);return null;}); waitFor(()->((TableView<?>)node("bookings")).getItems().size()==1);
                 assertEquals("RETURNED",fx(()->((TableView<BookingRecord>)node("bookings")).getItems().getFirst().status().name()));
                 click("bookingButton"); waitFor(()->!((TableView<?>)node("equipmentTable")).getItems().isEmpty());
-                waitFor(()->!((TableView<?>)node("rankingSlot").lookup(".table-view")).getItems().isEmpty());
-                openRow("#rankingSlot .table-view", false);
+                openRanking();
                 click("cancelBooking");
                 waitFor(()->bookingPopup()==null);
-                openRow("#rankingSlot .table-view", false);
+                openRanking();
                 fx(()->{((TextArea)node("purpose")).setText("界面测试 · 故障换机");
                     return null;}); choosePeriod();click("submitButton");
                 waitFor(()->bookingPopup()==null && ((Label)node("result")).getText().contains("已提交"));
@@ -342,7 +378,8 @@ class DesktopFlowTest {
                 waitFor(()->!node("refreshButton").isDisabled());
                 verifyControllerExportsMatchFilter();
                 click("statisticsButton");
-                waitFor(()->!node("refreshButton").isDisabled() && ((Label)node("feedback")).getText().startsWith("器材与维修数量为当前状态"));
+                waitFor(()->!node("refreshButton").isDisabled() && ((Label)node("feedback")).getText().isEmpty() && ((ToggleButton)node("rangeAll")).isSelected());
+                awaitMetrics(false);
                 snapshot("08-statistics-all");
                 String equipmentAll=((Label)node("metricEquipment")).getText();
                 String maintenanceAll=((Label)node("metricMaintenance")).getText();
@@ -350,7 +387,8 @@ class DesktopFlowTest {
                 long faultsAll=Long.parseLong(((Label)node("metricFaults")).getText());
                 assertTrue(borrowsAll>0 && faultsAll>0);
                 fx(()->{((ToggleButton)node("range30")).fire();return null;});
-                waitFor(()->!node("refreshButton").isDisabled() && ((Label)node("feedback")).getText().startsWith("近 30 天只筛选"));
+                waitFor(()->!node("refreshButton").isDisabled() && ((Label)node("feedback")).getText().isEmpty() && ((ToggleButton)node("range30")).isSelected());
+                awaitMetrics(true);
                 snapshot("09-statistics-30");
                 assertEquals(equipmentAll,((Label)node("metricEquipment")).getText());
                 assertEquals(maintenanceAll,((Label)node("metricMaintenance")).getText());

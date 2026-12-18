@@ -43,22 +43,33 @@
 
 /* ---------- 状态标签 ---------- */
 .pill {
-    -fx-padding: 2 10 2 10; -fx-background-radius: 999; -fx-font-size: 11px;
-    -fx-text-fill: white; -fx-font-weight: bold;
+    -fx-padding: 3 9; -fx-background-radius: 999; -fx-font-size: 12px;
+    -fx-background-color: -pill-surface;
+    -fx-text-fill: -pill-ink; -fx-font-weight: bold;
 }
-.pill-pending { -fx-background-color: #a86612; }
-.pill-approved { -fx-background-color: #1f628c; }
-.pill-checked-out { -fx-background-color: #8a4a12; }
-.pill-returned { -fx-background-color: #1f7a4d; }
-.pill-rejected { -fx-background-color: #8f2d26; }
-.pill-cancelled { -fx-background-color: #5b6b7a; }
-.pill-replacement { -fx-background-color: #6b3fa0; }
-.pill-available { -fx-background-color: #1f7a4d; }
-.pill-maintenance { -fx-background-color: #a86612; }
-.pill-retired { -fx-background-color: #5b6b7a; }
+.pill-pending, .pill-maintenance {
+    -pill-surface: #fff1d7; -pill-ink: #854900;
+}
+.pill-approved { -pill-surface: #e3effc; -pill-ink: #20598a; }
+.pill-checked-out { -pill-surface: #ffeadc; -pill-ink: #924016; }
+.pill-returned, .pill-available {
+    -pill-surface: #dbf4ed; -pill-ink: #096552;
+}
+.pill-rejected { -pill-surface: #ffe5e2; -pill-ink: #932d28; }
+.pill-cancelled, .pill-retired {
+    -pill-surface: #e7edf3; -pill-ink: #435970;
+}
+.pill-replacement { -pill-surface: #efe9ff; -pill-ink: #654194; }
+/* Selection is transient. Hover, focus and recycled cells keep the status palette. */
+.table-row-cell:selected .pill {
+    -fx-background-color: -pill-ink;
+    -fx-text-fill: white;
+}
 
 /* ---------- 表格与选中态 ---------- */
 .table-view .table-cell { -fx-text-fill: #173653; -fx-padding: 0 8 0 8; }
+.checkout-table .table-row-cell { -fx-cell-size: 50; }
+.checkout-table .table-cell { -fx-alignment: center-left; }
 .table-row-cell:selected .table-cell { -fx-text-fill: white; }
 .table-row-cell.overdue { -fx-background-color: #fdecea; }
 .table-row-cell.overdue .table-cell { -fx-text-fill: #8f2d26; }
@@ -67,7 +78,8 @@
 .table-view .placeholder .label { -fx-text-fill: #566b7d; }
 
 /* ---------- 详情 / 操作 ---------- */
-.detail-grid { -fx-hgap: 18; -fx-vgap: 8; }
+.detail-scroll, .detail-scroll > .viewport { -fx-background-color: transparent; -fx-padding: 0; }
+.detail-grid { -fx-hgap: 12; -fx-vgap: 6; }
 .detail-key { -fx-text-fill: #566b7d; -fx-font-size: 12px; }
 .detail-value { -fx-text-fill: #173653; -fx-font-size: 13px; }
 .detail-long { -fx-text-fill: #173653; -fx-font-size: 13px; -fx-wrap-text: true; }
@@ -124,6 +136,22 @@ button.primary:disabled { -fx-opacity: 0.55; }
 .legend-dot { -fx-min-width: 10; -fx-min-height: 10; -fx-background-radius: 5; }
 .legend-name { -fx-text-fill: #173653; -fx-font-size: 12px; }
 .legend-value { -fx-text-fill: #566b7d; -fx-font-size: 12px; }
+.donut-value { -fx-text-fill: #19475a; -fx-font-size: 27px; -fx-font-weight: bold; }
+.donut-caption { -fx-text-fill: #526b7d; -fx-font-size: 12px; }
+.donut-legend, .donut-legend > .viewport {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+.donut-legend-row {
+    -fx-padding: 6 8;
+    -fx-background-radius: 6;
+}
+.donut-legend-row:highlighted { -fx-background-color: #eaf4f7; }
+.donut-legend-row:focus-visible {
+    -fx-border-color: #2f8fa3;
+    -fx-border-radius: 6;
+    -fx-border-insets: -1;
+}
 .empty-state { -fx-alignment: center; -fx-spacing: 6; -fx-padding: 26; }
 .empty-title { -fx-text-fill: #40566a; -fx-font-size: 13px; -fx-font-weight: bold; }
 .empty-text { -fx-text-fill: #6b7f90; -fx-font-size: 12px; -fx-text-wrap: true; }
@@ -142,6 +170,25 @@ button.primary:disabled { -fx-opacity: 0.55; }
 .chart-bar { -fx-bar-fill: #2f8fa3; }
 .axis { -fx-tick-label-fill: #40566a; }
 .chart-plot-background { -fx-background-color: #f7fafc; }
+.statistics-scroll, .statistics-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+.rank-row { -fx-padding: 6 10; -fx-background-radius: 8; }
+.rank-interactive { -fx-cursor: hand; }
+.rank-row:hover, .rank-row:focused { -fx-background-color: #eaf4f7; }
+.rank-row:hover .rank-fill, .rank-row:focused .rank-fill { -fx-background-color: #136476; }
+.rank-unit { -fx-text-fill: #566b7d; -fx-padding: 0 10 0 0; }
+.rank-position {
+    -fx-min-width: 24;
+    -fx-text-fill: #526b7d;
+    -fx-font-weight: bold;
+}
+.rank-name { -fx-text-fill: #173653; -fx-font-weight: bold; }
+.rank-model { -fx-text-fill: #566b7d; -fx-font-size: 11px; }
+.rank-count { -fx-text-fill: #15596b; -fx-font-weight: bold; }
+.rank-track { -fx-background-color: #e8eff3; -fx-background-radius: 5; }
+.rank-fill { -fx-background-color: #2f8b9f; -fx-background-radius: 5; }
 
 /* ---------- 预约日历 ---------- */
 .calendar-header { -fx-font-size: 11px; -fx-text-fill: #566b7d; -fx-font-weight: bold; }

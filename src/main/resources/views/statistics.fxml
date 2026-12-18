@@ -2,55 +2,57 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.geometry.Insets?>
-<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="cn.edu.camera.stats.StatisticsController"
-      styleClass="page" spacing="14" stylesheets="@../styles/upgrade.css">
-  <padding><Insets top="18" right="20" bottom="18" left="20"/></padding>
-  <HBox alignment="CENTER_LEFT" spacing="12" styleClass="page-header">
-    <VBox spacing="2">
-      <Label text="数据统计" styleClass="page-title"/>
-
-    </VBox>
-    <Region HBox.hgrow="ALWAYS"/>
-    <HBox spacing="0" styleClass="segmented">
-      <ToggleButton fx:id="rangeAll" text="全部时间"/>
-      <ToggleButton fx:id="range30" text="近 30 天"/>
+<ScrollPane xmlns:fx="http://javafx.com/fxml/1" fx:controller="cn.edu.camera.stats.StatisticsController"
+            fitToWidth="true" hbarPolicy="NEVER" styleClass="statistics-scroll" stylesheets="@../styles/upgrade.css">
+  <VBox styleClass="page" spacing="14">
+    <padding><Insets top="18" right="20" bottom="18" left="20"/></padding>
+    <HBox alignment="CENTER_LEFT" spacing="12" styleClass="page-header">
+      <VBox spacing="2">
+        <Label text="数据统计" styleClass="page-title"/>
+      </VBox>
+      <Region HBox.hgrow="ALWAYS"/>
+      <Label fx:id="feedback" styleClass="form-hint" wrapText="true" maxWidth="340"/>
+      <HBox spacing="0" styleClass="segmented">
+        <ToggleButton fx:id="rangeAll" text="全部时间"/>
+        <ToggleButton fx:id="range30" text="近 30 天"/>
+      </HBox>
+      <Button fx:id="refreshButton" text="刷新" onAction="#refresh"/>
     </HBox>
-    <Button fx:id="refreshButton" text="刷新" onAction="#refresh"/>
-  </HBox>
 
-  <HBox spacing="12">
-    <VBox styleClass="metric-card" HBox.hgrow="ALWAYS" spacing="2">
-      <Label fx:id="metricEquipment" text="0" styleClass="metric-value"/>
-      <Label text="器材总数" styleClass="metric-caption"/>
-    </VBox>
-    <VBox styleClass="metric-card" HBox.hgrow="ALWAYS" spacing="2">
-      <Label fx:id="metricBorrows" text="0" styleClass="metric-value"/>
-      <Label text="领用次数" styleClass="metric-caption"/>
-    </VBox>
-    <VBox styleClass="metric-card" HBox.hgrow="ALWAYS" spacing="2">
-      <Label fx:id="metricFaults" text="0" styleClass="metric-value"/>
-      <Label text="故障记录数" styleClass="metric-caption"/>
-    </VBox>
-    <VBox styleClass="metric-card" HBox.hgrow="ALWAYS" spacing="2">
-      <Label fx:id="metricMaintenance" text="0" styleClass="metric-value"/>
-      <Label text="当前维修中" styleClass="metric-caption"/>
-    </VBox>
-  </HBox>
+    <HBox spacing="12">
+      <VBox styleClass="metric-card" HBox.hgrow="ALWAYS" spacing="2">
+        <Label fx:id="metricEquipment" text="0" styleClass="metric-value"/>
+        <Label text="器材总数" styleClass="metric-caption"/>
+      </VBox>
+      <VBox styleClass="metric-card" HBox.hgrow="ALWAYS" spacing="2">
+        <Label fx:id="metricBorrows" text="0" styleClass="metric-value"/>
+        <Label text="累计借用次数" styleClass="metric-caption"/>
+      </VBox>
+      <VBox styleClass="metric-card" HBox.hgrow="ALWAYS" spacing="2">
+        <Label fx:id="metricFaults" text="0" styleClass="metric-value"/>
+        <Label text="累计故障次数" styleClass="metric-caption"/>
+      </VBox>
+      <VBox styleClass="metric-card" HBox.hgrow="ALWAYS" spacing="2">
+        <Label fx:id="metricMaintenance" text="0" styleClass="metric-value"/>
+        <Label text="维修中数量" styleClass="metric-caption"/>
+      </VBox>
+    </HBox>
 
-  <Label fx:id="emptyHint" text="暂无数据。" styleClass="empty-hint"/>
+    <GridPane hgap="12">
+      <columnConstraints>
+        <ColumnConstraints percentWidth="50"/>
+        <ColumnConstraints percentWidth="50"/>
+      </columnConstraints>
+      <VBox spacing="6" minWidth="0">
+        <Label text="器材类别占比" styleClass="section-title"/>
+        <VBox fx:id="categoryBox"/>
+      </VBox>
+      <VBox spacing="6" minWidth="0" GridPane.columnIndex="1">
+        <Label text="器材状态占比" styleClass="section-title"/>
+        <VBox fx:id="statusBox"/>
+      </VBox>
+    </GridPane>
 
-  <HBox spacing="12">
-    <VBox spacing="6" HBox.hgrow="ALWAYS">
-      <Label text="器材类别占比" styleClass="section-title"/>
-      <VBox fx:id="categoryBox"/>
-    </VBox>
-    <VBox spacing="6" HBox.hgrow="ALWAYS">
-      <Label text="器材状态占比" styleClass="section-title"/>
-      <VBox fx:id="statusBox"/>
-    </VBox>
-  </HBox>
-
-  <VBox fx:id="leaderboardHost" spacing="6" VBox.vgrow="ALWAYS"/>
-
-  <Label fx:id="feedback" styleClass="form-hint" wrapText="true"/>
-</VBox>
+    <VBox fx:id="rankingHost"/>
+  </VBox>
+</ScrollPane>

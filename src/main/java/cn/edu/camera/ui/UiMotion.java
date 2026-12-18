@@ -1,15 +1,17 @@
 package cn.edu.camera.ui;
 
+import javafx.animation.KeyFrame;
+import javafx.animation.KeyValue;
+import javafx.animation.Timeline;
+import javafx.scene.shape.Rectangle;
+
 import java.util.List;
 import javafx.animation.Animation;
 import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
-import javafx.animation.KeyFrame;
-import javafx.animation.KeyValue;
 import javafx.animation.ParallelTransition;
 import javafx.animation.ScaleTransition;
 import javafx.animation.SequentialTransition;
-import javafx.animation.Timeline;
 import javafx.animation.TranslateTransition;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleDoubleProperty;
@@ -18,27 +20,26 @@ import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.ButtonBase;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
-import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
-import javafx.scene.shape.Rectangle;
 import javafx.util.Duration;
 
 /** Shared, optional motion effects for the JavaFX interface. */
 public final class UiMotion {
     private static final String BUTTON_INSTALLED = "camera.ui.motion.button-installed";
     private static final String BUTTON_ANIMATION = "camera.ui.motion.button-animation";
-    private static final String NAV_ANIMATION = "camera.ui.motion.nav-animation";
+    private static final String PAGE_ANIMATION = "camera.ui.motion.page-animation";
     private static final String WORKFLOW_STEP = "camera.ui.motion.workflow-step";
     private static final String WORKFLOW_ANIMATION = "camera.ui.motion.workflow-animation";
     private static final String SUCCESS_ANIMATION = "camera.ui.motion.success-animation";
     private static final String SUCCESS_NODE = "camera.ui.motion.success-node";
-    private static final Duration PAGE_DURATION = Duration.millis(150);
-    private static final Duration PAGE_EXIT_DURATION = Duration.millis(90);
+    private static final Duration PAGE_DURATION = Duration.millis(140);
+    private static final Duration PAGE_EXIT_DURATION = Duration.millis(80);
     private static final Duration LOGIN_DURATION = Duration.millis(270);
 
     private UiMotion() {
@@ -69,12 +70,17 @@ public final class UiMotion {
             button.addEventHandler(MouseEvent.MOUSE_EXITED,
                     event -> animateScale(button, 1.0, 105));
         }
-        if (node instanceof Parent parent) {
+        // ScrollPane's skin may not have attached its content when FXML is loaded.
+        if (node instanceof ScrollPane scroll) {
+            installRecursively(scroll.getContent());
+        } else if (node instanceof Parent parent) {
             parent.getChildrenUnmodifiable().forEach(UiMotion::installRecursively);
         }
     }
 
     public static void playLoginIntro(Node card) {
+        if (!enabled()) return;
+        card.setOpacity(0);
         Platform.runLater(() -> {
             reset(card);
             if (!enabled()) {
@@ -99,21 +105,27 @@ public final class UiMotion {
         });
     }
 
-    public static void switchContent(StackPane host, Parent next, int direction, Runnable finished) {
+    public static void switchContent(StackPane host, Parent next, int direction) {
         installButtonFeedback(next);
+        // The current page is always first. Outgoing pages and success pulses are temporary.
+        if (host.getProperties().remove(PAGE_ANIMATION) instanceof Animation previous) {
+            previous.stop();
+        }
         int sign = Integer.compare(direction, 0);
         if (!enabled() || host.getChildren().isEmpty() || sign == 0) {
             host.getChildren().setAll(next);
             reset(next);
-            finished.run();
             return;
         }
 
-        Node current = host.getChildren().getLast();
+        Node current = host.getChildren().getFirst();
+        reset(current);
+        current.setMouseTransparent(true);
+        current.setManaged(false);
         reset(next);
         next.setOpacity(0);
-        next.setTranslateX(16 * sign);
-        host.getChildren().add(next);
+        next.setTranslateX(12 * sign);
+        host.getChildren().setAll(next, current);
 
         FadeTransition fadeOut = new FadeTransition(PAGE_EXIT_DURATION, current);
         fadeOut.setToValue(0);
@@ -128,11 +140,11 @@ public final class UiMotion {
         ParallelTransition transition = new ParallelTransition(
                 fadeOut, moveOut, fadeIn, moveIn);
         transition.setInterpolator(Interpolator.EASE_OUT);
+        host.getProperties().put(PAGE_ANIMATION, transition);
         transition.setOnFinished(event -> {
-            host.getChildren().setAll(next);
-            reset(current);
+            host.getProperties().remove(PAGE_ANIMATION);
+            host.getChildren().remove(current);
             reset(next);
-            finished.run();
         });
         transition.play();
     }
@@ -148,56 +160,6 @@ public final class UiMotion {
         scale.setToY(1);
         scale.setInterpolator(Interpolator.EASE_OUT);
         scale.play();
-    }
-
-    public static void moveNavIndicator(
-            Pane host, Rectangle indicator, Node target, boolean animate) {
-        if (host == null || indicator == null || target == null) {
-            return;
-        }
-        Platform.runLater(() -> {
-            if (host.getScene() == null || target.getScene() == null) {
-                return;
-            }
-            Bounds sceneBounds = target.localToScene(target.getBoundsInLocal());
-            Bounds targetBounds = host.sceneToLocal(sceneBounds);
-            double targetX = targetBounds.getMinX();
-            double targetY = targetBounds.getMinY();
-            double targetWidth = targetBounds.getWidth();
-            double targetHeight = targetBounds.getHeight();
-            if (targetWidth <= 0 || targetHeight <= 0) {
-                return;
-            }
-
-            Object previous = indicator.getProperties().remove(NAV_ANIMATION);
-            if (previous instanceof Animation animation) {
-                animation.stop();
-            }
-            boolean firstPosition = !indicator.isVisible() || indicator.getWidth() <= 0;
-            indicator.setVisible(true);
-            if (!enabled() || !animate || firstPosition) {
-                indicator.setX(targetX);
-                indicator.setY(targetY);
-                indicator.setWidth(targetWidth);
-                indicator.setHeight(targetHeight);
-                return;
-            }
-
-            Timeline slide = new Timeline(
-                    new KeyFrame(Duration.millis(95),
-                            new KeyValue(indicator.xProperty(), targetX - 3, Interpolator.EASE_BOTH),
-                            new KeyValue(indicator.yProperty(), targetY, Interpolator.EASE_BOTH),
-                            new KeyValue(indicator.widthProperty(), targetWidth + 6, Interpolator.EASE_BOTH),
-                            new KeyValue(indicator.heightProperty(), targetHeight, Interpolator.EASE_BOTH)),
-                    new KeyFrame(Duration.millis(150),
-                            new KeyValue(indicator.xProperty(), targetX, Interpolator.EASE_OUT),
-                            new KeyValue(indicator.yProperty(), targetY, Interpolator.EASE_OUT),
-                            new KeyValue(indicator.widthProperty(), targetWidth, Interpolator.EASE_OUT),
-                            new KeyValue(indicator.heightProperty(), targetHeight, Interpolator.EASE_OUT)));
-            indicator.getProperties().put(NAV_ANIMATION, slide);
-            slide.setOnFinished(event -> indicator.getProperties().remove(NAV_ANIMATION, slide));
-            slide.play();
-        });
     }
 
     public static void updateWorkflow(
@@ -286,6 +248,8 @@ public final class UiMotion {
             if (host == null || anchor.getScene() == null) {
                 return;
             }
+            host.applyCss();
+            host.layout();
             Object previousAnimation = anchor.getProperties().remove(SUCCESS_ANIMATION);
             if (previousAnimation instanceof Animation animation) {
                 animation.stop();

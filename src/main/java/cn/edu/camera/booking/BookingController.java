@@ -4,6 +4,7 @@ import cn.edu.camera.booking.integration.StudentFeatureProvider;
 import cn.edu.camera.booking.integration.StudentFeatures;
 import cn.edu.camera.common.TimeWindow;
 import cn.edu.camera.equipment.EquipmentService;
+import cn.edu.camera.ui.UiMotion;
 import java.time.LocalDateTime;
 import javafx.animation.PauseTransition;
 import javafx.scene.Scene;
@@ -193,6 +194,7 @@ public class BookingController extends StudentPageController {
             if (previous != null) equipmentTable.getItems().stream().filter(e -> e.id() == previous.id())
                     .findFirst().ifPresent(e -> equipmentTable.getSelectionModel().select(e));
             message(successMessage, false);
+            if (!successMessage.isBlank()) UiMotion.playSuccessFocus(result);
             checkMaintenance();
         }, "器材列表读取失败。");
     }
@@ -294,6 +296,7 @@ public class BookingController extends StudentPageController {
         var view = calendar.view();
         VBox.setVgrow(view, javafx.scene.layout.Priority.ALWAYS);
         calendarSlot.getChildren().setAll(view);
+        UiMotion.installButtonFeedback(bookingForm);
         showNotice(formResult, "", false);
         popup.show();
     }

@@ -2,11 +2,11 @@ package cn.edu.camera.booking;
 
 import cn.edu.camera.model.ReservationStatus;
 import cn.edu.camera.replacement.ReplacementService;
+import cn.edu.camera.ui.UiMotion;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Predicate;
-import cn.edu.camera.ui.UiMotion;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.beans.binding.Bindings;
@@ -15,6 +15,7 @@ import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.util.Duration;
+import javafx.scene.layout.HBox;
 
 /** Member 2: only the authenticated student's applications and history. */
 public class MyBookingsController extends StudentPageController {
@@ -24,6 +25,7 @@ public class MyBookingsController extends StudentPageController {
     @FXML private TableView<BookingRecord> bookings;
     @FXML private TableColumn<BookingRecord, String> idColumn, equipmentColumn, startColumn, endColumn, returnedColumn, statusColumn;
     @FXML private Button cancelButton, replacementButton, reportFaultButton;
+    @FXML private HBox bookingActions;
     @FXML private Label recordCount, detail, reviewDetail, actionHint;
     private final ReplacementService replacements = new ReplacementService(user.username());
     private List<BookingRecord> records = List.of();
@@ -225,6 +227,12 @@ public class MyBookingsController extends StudentPageController {
         reportFaultButton.setVisible(canReport);
         reportFaultButton.setManaged(canReport);
         reportFaultButton.setDisable(busy || !canReport);
+        boolean canCancel = item != null && cancellable(item);
+        boolean canReplace = item != null && replaceable(item);
+        showAction(cancelButton, canCancel);
+        showAction(replacementButton, canReplace);
+        bookingActions.setVisible(canCancel || canReplace || canReport);
+        bookingActions.setManaged(bookingActions.isVisible());
         if (item == null) {
             detail.setText("预约详情");
             reviewDetail.setText("审批意见：—");
@@ -250,6 +258,12 @@ public class MyBookingsController extends StudentPageController {
             case REJECTED -> "申请未通过，请查看审批意见后调整借用安排。";
             case CANCELLED -> "申请已取消，记录保留供查询。";
         });
+    }
+
+    private void showAction(Button button, boolean allowed) {
+        button.setVisible(allowed);
+        button.setManaged(allowed);
+        button.setDisable(busy || !allowed);
     }
 
     private static String note(String value) { return value == null || value.isBlank() ? "暂无" : value; }

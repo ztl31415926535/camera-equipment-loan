@@ -13,10 +13,16 @@
 }
 
 .header {
+    -fx-background-color: linear-gradient(to bottom, #f1f7fa, #dce9f0);
+}
+
+.header .identity-chip {
     -fx-background-color: #ffffff;
-    -fx-border-color: transparent transparent #dce5ee transparent;
-    -fx-border-width: 0 0 1 0;
-    -fx-effect: dropshadow(gaussian, rgba(28, 49, 71, 0.06), 14, 0.08, 0, 3);
+}
+
+.header .ghost {
+    -fx-border-color: #b5ccd8;
+    -fx-padding: 6 14;
 }
 
 .title {
@@ -254,8 +260,8 @@
     -fx-background-color: #28778b;
 }
 
-.table-row-cell:selected .text {
-    -fx-fill: #ffffff;
+.table-row-cell:selected .table-cell {
+    -fx-text-fill: #ffffff;
 }
 
 .table-cell {
@@ -373,44 +379,47 @@
     -fx-text-fill: #405c72;
 }
 
-.nav-shell {
-    -fx-min-height: 40;
-    -fx-pref-height: 40;
-    -fx-max-height: 40;
-}
-
-.nav-bar {
-    -fx-spacing: 8;
-    -fx-alignment: center-left;
-}
-
 .nav-indicator {
-    -fx-fill: #176f84;
+    /* Rounded shoulders extend into the surface below the tab. */
+    -fx-shape: "M0 40 Q10 40 10 30 L10 12 Q10 0 22 0 H118 Q130 0 130 12 V30 Q130 40 140 40 Z";
+    -fx-background-color: linear-gradient(to bottom, #147386 0%, #147386 6%, #f4f7fb 6.1%, #f4f7fb 100%);
 }
 
-.nav-button {
+.student-tabs .nav-indicator {
+    -fx-background-color: linear-gradient(to bottom, #147386 0%, #147386 6%, white 6.1%, white 100%);
+}
+
+.student-content-host {
+    -fx-background-color: white;
+}
+
+.nav-hover {
+    -fx-background-color: rgba(255, 255, 255, 0.65);
+    -fx-background-radius: 9;
+}
+
+.nav-button,
+.nav-button:hover,
+.nav-button:pressed,
+.nav-button:focused {
     -fx-background-color: transparent;
-    -fx-text-fill: #49657b;
-    -fx-padding: 8 14 8 14;
+    -fx-text-fill: #425e73;
+    -fx-padding: 10 19;
+    -fx-border-width: 1;
+    -fx-border-color: transparent;
+    -fx-translate-y: 0;
 }
 
-.nav-button:hover {
-    -fx-background-color: #eef4f7;
-}
-
-.nav-button.active-nav {
-    -fx-background-color: transparent;
-    -fx-text-fill: #ffffff;
-}
-
-.nav-button.active-nav:hover {
-    -fx-background-color: rgba(255, 255, 255, 0.13);
-    -fx-text-fill: #ffffff;
-}
-
+.nav-button:hover,
+.nav-button.active-nav,
+.nav-button.active-nav:hover,
 .nav-button.active-nav:pressed {
-    -fx-background-color: rgba(0, 0, 0, 0.08);
-    -fx-text-fill: #ffffff;
+    -fx-text-fill: #0c6071;
+}
+
+.nav-button:focus-visible {
+    -fx-border-color: #237b92;
+    -fx-border-insets: 4;
 }
 
 .login-background {

@@ -6,6 +6,8 @@ import cn.edu.camera.replacement.ReplacementController;
 import cn.edu.camera.replacement.ReplacementService;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
+import cn.edu.camera.ui.PageTabs;
+import cn.edu.camera.ui.UiMotion;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
@@ -16,6 +18,7 @@ import javafx.util.Duration;
 
 public class MainController {
     @FXML private StackPane content;
+    @FXML private PageTabs tabs;
     @FXML private Label identity;
     @FXML private Button adminFaultBanner;
     @FXML private Button equipmentButton,bookingButton,myBookingsButton,checkoutNavButton,replacementNavButton,statisticsButton;
@@ -34,7 +37,11 @@ public class MainController {
         }
         bookingButton.setVisible(!user.isAdmin()); bookingButton.setManaged(!user.isAdmin());
         myBookingsButton.setVisible(!user.isAdmin()); myBookingsButton.setManaged(!user.isAdmin());
-        showPage(user.isAdmin()?"equipment":"booking");
+        if (user.isStudent()) {
+            tabs.getStyleClass().add("student-tabs");
+            content.getStyleClass().add("student-content-host");
+        }
+        if (user.isAdmin()) showEquipment(); else showBooking();
         if (user.isAdmin()) {
             faultInboxService = new ReplacementService(user.username());
             faultInboxTimer.getKeyFrames().setAll(new KeyFrame(Duration.seconds(15), event -> {
@@ -45,45 +52,34 @@ public class MainController {
             refreshFaultInbox();
         }
     }
-    @FXML private void showStatistics(){showPage("statistics");}
-    @FXML private void showEquipment(){showPage("equipment");}
-    @FXML private void showBooking(){showPage("booking");}
-    @FXML private void showMyBookings(){showPage("my-bookings");}
-    @FXML private void showCheckout(){showPage("checkout");}
-    @FXML private void showReplacement(){showPage("replacement");}
+    @FXML private void showStatistics(){showPage("statistics", statisticsButton);}
+    @FXML private void showEquipment(){showPage("equipment", equipmentButton);}
+    @FXML private void showBooking(){showPage("booking", bookingButton);}
+    @FXML private void showMyBookings(){showPage("my-bookings", myBookingsButton);}
+    @FXML private void showCheckout(){showPage("checkout", checkoutNavButton);}
+    @FXML private void showReplacement(){showPage("replacement", replacementNavButton);}
     @FXML private void logout() throws Exception {
         signedOut = true;
         faultInboxTimer.stop();
         closeCurrentPage();
         UserSession.signOut(); CameraLoanApp.show((Stage)content.getScene().getWindow(),"login");
     }
-    private void showPage(String page) {
+    private void showPage(String page, Button target) {
         boolean admin=UserSession.current().isAdmin();
         boolean studentPage = page.equals("booking") || page.equals("my-bookings");
-        if ((studentPage && admin) || (!studentPage && !admin)) return;
+        if ((studentPage && admin) || (!studentPage && !admin) || tabs.isActive(target)) return;
         try {
             var loader = new FXMLLoader(getClass().getResource("/views/"+page+".fxml"));
             Parent view=loader.load();
             closeCurrentPage();
             currentPage = loader.getController() instanceof AutoCloseable lifecycle ? lifecycle : null;
-            cn.edu.camera.ui.UiMotion.installButtonFeedback(view);
-            content.getChildren().setAll(view);
+            UiMotion.switchContent(content, view, tabs.select(target));
             if (currentPage instanceof cn.edu.camera.booking.BookingController booking)
                 booking.watchMaintenance(this::showAffectedBookings);
             if (currentPage instanceof ReplacementController replacement) {
                 replacement.connectStudentFaultInbox(pendingFaultEquipment, this::refreshFaultInbox);
             }
             updateFaultBanner();
-            for(Button b:new Button[]{equipmentButton,bookingButton,myBookingsButton,checkoutNavButton,replacementNavButton,statisticsButton})
-                b.getStyleClass().remove("active-nav");
-            switch(page) {
-                case "statistics" -> statisticsButton.getStyleClass().add("active-nav");
-                case "equipment" -> equipmentButton.getStyleClass().add("active-nav");
-                case "booking" -> bookingButton.getStyleClass().add("active-nav");
-                case "my-bookings" -> myBookingsButton.getStyleClass().add("active-nav");
-                case "checkout" -> checkoutNavButton.getStyleClass().add("active-nav");
-                case "replacement" -> replacementNavButton.getStyleClass().add("active-nav");
-            }
         } catch(Exception ex) { new Alert(Alert.AlertType.ERROR,"页面加载失败："+ex.getMessage()).showAndWait(); }
     }
     private void showAffectedBookings() {

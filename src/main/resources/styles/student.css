@@ -28,7 +28,6 @@
 .student-page .table-row-cell:odd { -fx-background-color: #f8fafd; }
 .student-page .table-row-cell:selected { -fx-background-color: #e0ebff; }
 .student-page .table-row-cell .table-cell { -fx-text-fill: #26374b; -fx-alignment: CENTER_LEFT; }
-.student-page .table-row-cell:selected .text { -fx-fill: #163e7b; }
 .student-page .table-row-cell:selected .table-cell { -fx-text-fill: #163e7b; }
 .student-page .student-notice { -fx-background-color: #eaf0fa; -fx-background-radius: 8; -fx-padding: 12 16; -fx-text-fill: #2d4e7c; }
 .student-page .student-error { -fx-background-color: #fff0e7; -fx-text-fill: #8b401d; }
@@ -53,3 +52,4 @@
 .student-fault-text, .student-fault-banner .hyperlink {
     -fx-text-fill: #78531e;
 }
+#equipmentTable .table-row-cell:filled:selected:hover { -fx-background-color: #e0ebff; }
