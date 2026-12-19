@@ -22,7 +22,7 @@ class BookingIntegrationTest {
             credentials.load(reader);
         }
         String database = "camera_booking_test_" + UUID.randomUUID().toString().replace("-", "");
-        String server = "jdbc:mysql://127.0.0.1:3306/";
+        String server = "jdbc:mysql://127.0.0.1:" + System.getProperty("mysqlPort", "3306") + "/";
         String options = "?characterEncoding=UTF-8&connectionTimeZone=%2B08:00&forceConnectionTimeZoneToSession=true";
         String user = credentials.getProperty("user");
         String password = credentials.getProperty("password");

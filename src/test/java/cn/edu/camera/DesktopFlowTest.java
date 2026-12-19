@@ -91,6 +91,8 @@ class DesktopFlowTest {
             for (String id : java.util.List.of("approveButton", "rejectButton", "checkoutButton", "returnButton")) {
                 var button = node(id);
                 assertEquals(expected.contains(id), !button.isDisabled(), id);
+                assertEquals(expected.contains(id), button.isVisible(), id);
+                assertEquals(expected.contains(id), button.isManaged(), id);
             }
             return null;
         });
@@ -104,12 +106,12 @@ class DesktopFlowTest {
             javax.imageio.ImageIO.write(out,"png",file.toFile());return null;
         });
     }
-    private void assertCheckoutLayout(String label) throws Exception {
+    private void assertCheckoutLayout(String label, String... visibleButtons) throws Exception {
+        assertCheckoutActions(visibleButtons);
         fx(()->{
             var scene=stage.getScene();var root=scene.getRoot();root.applyCss();root.layout();
-            var names=java.util.List.of("approveButton","rejectButton","checkoutButton","returnButton");
             var boxes=new java.util.LinkedHashMap<String,javafx.geometry.Bounds>();
-            for(String id:names){
+            for(String id:visibleButtons){
                 Button button=node(id);var box=button.localToScene(button.getBoundsInLocal());boxes.put(id,box);
                 assertTrue(button.isVisible() && button.getWidth()>=button.prefWidth(-1) && button.getHeight()>=32,
                         label+" "+id+"不完整: "+box);
@@ -117,15 +119,18 @@ class DesktopFlowTest {
                         label+" "+id+"超出窗口: "+box+" / "+scene.getWidth()+"x"+scene.getHeight());
             }
             var approve=boxes.get("approveButton");var reject=boxes.get("rejectButton");
-            var checkout=boxes.get("checkoutButton");var returned=boxes.get("returnButton");
-            assertEquals(approve.getMinY(),reject.getMinY(),0.5,label+"批准拒绝同一行");
-            assertEquals(checkout.getMinY(),returned.getMinY(),0.5,label+"领用归还同一行");
-            assertTrue(checkout.getMinY()>=approve.getMaxY(),label+"两行按钮不重叠");
-            assertTrue(reject.getMinX()>=approve.getMaxX() && returned.getMinX()>=checkout.getMaxX(),label+"按钮列不重叠");
+            if (approve != null && reject != null) {
+                assertEquals(approve.getMinY(),reject.getMinY(),0.5,label+"批准拒绝同一行");
+                assertTrue(reject.getMinX()>=approve.getMaxX(),label+"按钮列不重叠");
+            }
             assertFalse(node("detailHint").isVisible(),label+"选中记录后仍有空选择提示");
             var scroll=(ScrollPane)node("detailScroll");var scrollBox=scroll.localToScene(scroll.getBoundsInLocal());
-            var noteBox=node("note").localToScene(((javafx.scene.Node)node("note")).getBoundsInLocal());
-            assertTrue(scrollBox.getHeight()>=36 && scrollBox.getMaxY()<=noteBox.getMinY(),label+"详情区域挤压备注或按钮");
+            assertTrue(scrollBox.getHeight()>=36,label+"详情区域高度不足");
+            var actions = node("actionArea");
+            if (actions.isVisible()) {
+                var actionBox=actions.localToScene(actions.getBoundsInLocal());
+                assertTrue(scrollBox.getMaxY()<=actionBox.getMinY(),label+"详情区域与操作区重叠");
+            }
             return null;
         });
     }
@@ -144,8 +149,8 @@ class DesktopFlowTest {
             var visible=fx(()->List.copyOf(table.getItems()));
             var expected=all.stream().filter(row->switch(id){
                 case "filterPending" -> row.status().name().equals("PENDING");
-                case "filterFinished" -> java.util.Set.of("RETURNED","REJECTED","CANCELLED").contains(row.status().name());
-                case "filterApproved" -> row.status().name().equals("APPROVED");
+                case "filterFinished" -> row.expired() || java.util.Set.of("RETURNED","REJECTED","CANCELLED").contains(row.status().name());
+                case "filterApproved" -> row.awaitingPickup();
                 default -> true;
             }).toList();
             assertEquals(expected,visible,id+" 表格显示与筛选条件不一致");
@@ -266,22 +271,22 @@ class DesktopFlowTest {
                 assertTrue(fx(()->node("detailHint").isVisible()));
                 assertCheckoutActions();
                 fx(()->{((TableView<?>)node("reservations")).getSelectionModel().selectFirst();return null;});
-                assertCheckoutActions("approveButton", "rejectButton");
+                assertCheckoutLayout("默认窗口", "approveButton", "rejectButton");
                 click("approveButton");
                 waitFor(()->!node("checkoutButton").isDisabled());
                 assertCheckoutActions("checkoutButton");
                 click("checkoutButton");
                 waitFor(()->!node("returnButton").isDisabled());
-                assertCheckoutActions("returnButton");
-                fx(()->{((TextArea)node("note")).setText("电池、存储卡、充电器齐全");return null;});click("returnButton");
-                waitFor(()->((TableView<CheckoutReservation>)node("reservations")).getItems().getFirst().status().name().equals("RETURNED"));snapshot("04-checkout");
-                assertCheckoutLayout("默认窗口");
                 double oldW=stage.getWidth(), oldH=stage.getHeight();
                 fx(()->{stage.setWidth(1080);stage.setHeight(740);return null;});
                 waitFor(()->stage.getScene().getWidth()<1100);
-                assertCheckoutLayout("最小窗口");
+                assertCheckoutLayout("最小窗口", "returnButton");
                 fx(()->{stage.setWidth(oldW);stage.setHeight(oldH);return null;});
                 waitFor(()->stage.getScene().getWidth()>1170);
+                fx(()->{((TextArea)node("note")).setText("电池、存储卡、充电器齐全");return null;});click("returnButton");
+                waitFor(()->((TableView<CheckoutReservation>)node("reservations")).getItems().getFirst().status().name().equals("RETURNED"));
+                assertCheckoutLayout("已归还");
+                snapshot("04-checkout");
                 click("replacementNavButton");
                 waitFor(()->node("pickEquipmentButton") != null);
                 snapshot("05-replacement");

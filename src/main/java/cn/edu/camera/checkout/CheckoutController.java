@@ -4,6 +4,7 @@ import cn.edu.camera.auth.UserSession;
 import cn.edu.camera.common.BackgroundTasks;
 import cn.edu.camera.model.EquipmentStatus;
 import cn.edu.camera.model.ReservationStatus;
+import cn.edu.camera.ui.UiMotion;
 import java.io.File;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -11,31 +12,37 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
+import javafx.animation.FadeTransition;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
 import javafx.fxml.FXML;
+import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
+import javafx.util.Duration;
 
 /** 审批、领用、归还：单条操作 + 当前筛选导出 CSV。 */
 public class CheckoutController implements AutoCloseable {
     private final javafx.animation.PauseTransition expiryTimer = new javafx.animation.PauseTransition();
+    private final FadeTransition revealActions = new FadeTransition(Duration.millis(120));
     private boolean closed;
 
     @Override public void close() {
         closed = true;
         expiryTimer.stop();
+        revealActions.stop();
     }
 
     private void scheduleExpiry() {
         expiryTimer.stop();
         if (closed) return;
         var now = LocalDateTime.now();
-        items.stream().filter(r -> r.status() == ReservationStatus.APPROVED && r.end().isAfter(now))
+        items.stream().filter(r -> (r.status() == ReservationStatus.APPROVED
+                || r.status() == ReservationStatus.PENDING) && r.end().isAfter(now))
                 .map(CheckoutReservation::end).min(LocalDateTime::compareTo).ifPresent(end -> {
             long delay = java.time.Duration.between(now, end).toMillis() + 1;
             expiryTimer.setDuration(javafx.util.Duration.millis(delay));
@@ -43,6 +50,7 @@ public class CheckoutController implements AutoCloseable {
                 applyFilter();
                 reservations.refresh();
                 if (selected() != null && selected().expired()) showDetail(selected());
+                else updateButtons();
             });
             expiryTimer.playFromStart();
         });
@@ -71,6 +79,8 @@ public class CheckoutController implements AutoCloseable {
     @FXML private Label detailTitle;
     @FXML private Label detailHint;
     @FXML private GridPane detailGrid;
+    @FXML private ScrollPane detailScroll;
+    @FXML private VBox actionArea;
     @FXML private Label detailStudent;
     @FXML private Label detailEquipment;
     @FXML private Label detailTime;
@@ -119,6 +129,10 @@ public class CheckoutController implements AutoCloseable {
         reservations.setItems(filtered);
         reservations.getSelectionModel().selectedItemProperty()
                 .addListener((observer, previous, current) -> showDetail(current));
+        revealActions.setNode(actionArea);
+        revealActions.setFromValue(0.45);
+        revealActions.setToValue(1);
+        showDetail(null);
         refresh();
     }
 
@@ -175,6 +189,7 @@ public class CheckoutController implements AutoCloseable {
             updateMetrics();
             applyFilter();
             feedback.setText(message.isBlank() ? "共 " + data.size() + " 条记录。" : message);
+            if (!message.isBlank()) UiMotion.playSuccessFocus(feedback);
         }, "刷新失败：");
     }
 
@@ -212,6 +227,7 @@ public class CheckoutController implements AutoCloseable {
         boolean has = row != null;
         detailHint.setVisible(!has);
         detailHint.setManaged(!has);
+        detailScroll.setVvalue(0);
         detailTitle.setText(has ? "预约 #" + row.id() : "未选择预约");
         detailStudent.setText(has ? row.studentName() : "—");
         detailEquipment.setText(has ? row.equipmentLabel() + "（" + row.modelCode() + "）" : "—");
@@ -224,40 +240,63 @@ public class CheckoutController implements AutoCloseable {
         detailReviewNote.setText(has ? orDash(row.reviewNote()) : "—");
         detailReturnNote.setText(has ? orDash(row.returnNote()) : "—");
         note.setText("");
-        if (!has) {
-            noteLabel.setText("操作备注");
-            note.setPromptText("审批备注可选；归还验收结果必填。");
-            noteHint.setText("");
-        } else if (row.status() == ReservationStatus.PENDING) {
+        if (has && row.status() == ReservationStatus.PENDING) {
             noteLabel.setText("审批备注（可选，最多 500 字）");
             note.setPromptText("可选");
-            noteHint.setText("冲突或器材异常时不能批准。");
-        } else if (row.status() == ReservationStatus.CHECKED_OUT) {
+        } else if (has && row.status() == ReservationStatus.CHECKED_OUT) {
             noteLabel.setText("归还验收结果（必填，最多 1000 字）");
             note.setPromptText("必填");
-            noteHint.setText("");
-        } else {
-            noteLabel.setText("操作备注");
-            note.setPromptText("当前状态无需填写备注。");
-            noteHint.setText(switch (row.status()) {
-                case APPROVED -> row.expired() ? "借用时段已结束，未领用。" : "器材有故障请先到故障与换机页处理。";
-                case REPLACEMENT_REQUIRED -> "该预约等待换机。";
-                case RETURNED, REJECTED, CANCELLED -> "该记录已结束。";
-                default -> "";
-            });
         }
         updateButtons();
+        revealActions.stop();
+        actionArea.setOpacity(1);
+        if (actionArea.isVisible() && UiMotion.enabled()) revealActions.playFromStart();
     }
 
     private void updateButtons() {
         CheckoutReservation row = selected();
-        boolean pending = row != null && row.status() == ReservationStatus.PENDING && !busy;
-        boolean approved = row != null && row.awaitingPickup() && !busy;
-        boolean checkedOut = row != null && row.status() == ReservationStatus.CHECKED_OUT && !busy;
-        approveButton.setDisable(!pending);
-        rejectButton.setDisable(!pending);
-        checkoutButton.setDisable(!approved);
-        returnButton.setDisable(!checkedOut);
+        boolean pending = row != null && row.status() == ReservationStatus.PENDING;
+        boolean checkedOut = row != null && row.status() == ReservationStatus.CHECKED_OUT;
+        boolean equipmentReady = row != null && row.equipmentStatus() == EquipmentStatus.AVAILABLE;
+        boolean slotEnded = row != null && !row.end().isAfter(LocalDateTime.now());
+        boolean canApprove = pending && equipmentReady && !slotEnded;
+        boolean canCheckOut = equipmentReady && row.awaitingPickup();
+        showAction(approveButton, canApprove);
+        showAction(rejectButton, pending);
+        showAction(checkoutButton, canCheckOut);
+        showAction(returnButton, checkedOut);
+        GridPane.setColumnIndex(rejectButton, canApprove ? 1 : 0);
+        GridPane.setColumnSpan(rejectButton, canApprove ? 1 : 2);
+        show(noteLabel, pending || checkedOut);
+        show(note, pending || checkedOut);
+        show(actionArea, pending || canCheckOut || checkedOut);
+
+        String hint = row == null ? "" : switch (row.status()) {
+            case PENDING -> {
+                if (slotEnded) yield "借用时段已结束。";
+                if (!equipmentReady) yield "器材" + row.equipmentStatusText() + "，暂不能批准。";
+                yield "时段冲突时不能批准。";
+            }
+            case APPROVED -> {
+                if (row.expired()) yield "借用时段已结束，未领用。";
+                yield equipmentReady ? "" : "器材" + row.equipmentStatusText() + "，暂不能领用。";
+            }
+            case REPLACEMENT_REQUIRED -> "该预约等待换机。";
+            case RETURNED, REJECTED, CANCELLED -> "该记录已结束。";
+            default -> "";
+        };
+        noteHint.setText(hint);
+        show(noteHint, !hint.isBlank());
+    }
+
+    private void showAction(Button button, boolean visible) {
+        show(button, visible);
+        button.setDisable(busy || !visible);
+    }
+
+    private static void show(Node node, boolean visible) {
+        node.setVisible(visible);
+        node.setManaged(visible);
     }
 
     @FXML private void approve() {
