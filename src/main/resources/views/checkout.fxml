@@ -100,24 +100,26 @@
           </VBox>
         </VBox>
       </ScrollPane>
-      <Separator/>
-      <Label fx:id="noteLabel" text="操作备注" styleClass="field-label"/>
-      <TextArea fx:id="note" promptText="审批备注可选；归还验收结果必填。" prefRowCount="2" wrapText="true"/>
       <Label fx:id="noteHint" text="" styleClass="hint" wrapText="true"/>
-      <GridPane hgap="8" vgap="8" styleClass="action-grid">
-        <columnConstraints>
-          <ColumnConstraints percentWidth="50"/>
-          <ColumnConstraints percentWidth="50"/>
-        </columnConstraints>
-        <Button fx:id="approveButton" text="批准" onAction="#approve" disable="true" styleClass="primary"
-                maxWidth="Infinity" GridPane.hgrow="ALWAYS" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
-        <Button fx:id="rejectButton" text="拒绝" onAction="#reject" disable="true"
-                maxWidth="Infinity" GridPane.hgrow="ALWAYS" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
-        <Button fx:id="checkoutButton" text="登记领用" onAction="#checkOut" disable="true"
-                maxWidth="Infinity" GridPane.hgrow="ALWAYS" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
-        <Button fx:id="returnButton" text="登记归还" onAction="#returnEquipment" disable="true"
-                maxWidth="Infinity" GridPane.hgrow="ALWAYS" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
-      </GridPane>
+      <VBox fx:id="actionArea" spacing="8" visible="false" managed="false">
+        <Separator/>
+        <Label fx:id="noteLabel" styleClass="field-label"/>
+        <TextArea fx:id="note" prefRowCount="2" wrapText="true"/>
+        <GridPane hgap="8" styleClass="action-grid">
+          <columnConstraints>
+            <ColumnConstraints percentWidth="50"/>
+            <ColumnConstraints percentWidth="50"/>
+          </columnConstraints>
+          <Button fx:id="approveButton" text="批准" onAction="#approve" disable="true" styleClass="primary"
+                  maxWidth="Infinity" GridPane.hgrow="ALWAYS" GridPane.columnIndex="0"/>
+          <Button fx:id="rejectButton" text="拒绝" onAction="#reject" disable="true"
+                  maxWidth="Infinity" GridPane.hgrow="ALWAYS" GridPane.columnIndex="1"/>
+          <Button fx:id="checkoutButton" text="登记领用" onAction="#checkOut" disable="true"
+                  maxWidth="Infinity" GridPane.hgrow="ALWAYS" GridPane.columnSpan="2"/>
+          <Button fx:id="returnButton" text="登记归还" onAction="#returnEquipment" disable="true"
+                  maxWidth="Infinity" GridPane.hgrow="ALWAYS" GridPane.columnSpan="2"/>
+        </GridPane>
+      </VBox>
     </VBox>
   </HBox>
 </VBox>

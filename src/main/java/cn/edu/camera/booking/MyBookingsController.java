@@ -114,6 +114,7 @@ public class MyBookingsController extends StudentPageController {
                     .ifPresent(b -> bookings.getSelectionModel().select(b));
             revealAffectedBooking();
             message(text, false);
+            if (resetFilters) UiMotion.playSuccessFocus(result);
         }, failure);
     }
 
