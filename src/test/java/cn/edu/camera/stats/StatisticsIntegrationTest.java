@@ -59,6 +59,42 @@ class StatisticsIntegrationTest {
             assertEquals(cameraTwo,recent.topEquipment().getFirst().equipmentId());
             assertTrue(all.categories().stream().anyMatch(slice -> slice.label().equals("相机") && slice.count() == 2));
             assertTrue(all.categories().stream().noneMatch(slice -> slice.label().equals("CAMERA")));
+            // The two inventory donut charts are current snapshots and never follow the date range.
+            assertEquals(all.categories(), recent.categories());
+            assertEquals(all.statuses(), recent.statuses());
+            assertEquals(2, recent.categories().stream().filter(slice -> slice.label().equals("相机")).findFirst().orElseThrow().count());
+
+            // Both ranking rows carry the queried category, translated once for display and details.
+            var allTop = all.topEquipment().getFirst();
+            var recentTop = recent.topEquipment().getFirst();
+            assertEquals("CAMERA", allTop.category());
+            assertEquals("CAMERA", recentTop.category());
+            assertEquals("相机", StatisticsCopy.categoryLabel(allTop.category()));
+            String allDetail = StatisticsCopy.rankingDetail(allTop.category(), allTop.name(), allTop.model(),
+                    allTop.count(), allTop.equipmentId() != 0);
+            String recentDetail = StatisticsCopy.rankingDetail(recentTop.category(), recentTop.name(), recentTop.model(),
+                    recentTop.count(), recentTop.equipmentId() != 0);
+            assertTrue(allDetail.contains("测试相机（TEST-SAME）"));
+            assertTrue(allDetail.contains("相机"), allDetail);
+            assertTrue(allDetail.contains("借用 5 次"), allDetail);
+            assertTrue(recentDetail.contains("借用 3 次"), recentDetail);
+            assertTrue(recentDetail.contains("相机"), recentDetail);
+            assertTrue(!allDetail.contains("CAMERA") && !recentDetail.contains("CAMERA"));
+            assertEquals("全部时间 · 按实际借用次数", StatisticsCopy.rankingScope(StatisticsRange.ALL_TIME));
+            assertEquals("近30天 · 按实际借用次数", StatisticsCopy.rankingScope(StatisticsRange.RECENT_30_DAYS));
+
+            // Switching 30 days -> all must not retain the filtered counts or scope.
+            var allAgain = service.load(false);
+            var recentAgain = service.load(true);
+            assertEquals(all, allAgain);
+            assertEquals(recent, recentAgain);
+            assertEquals(5, allAgain.borrowTotal());
+            assertEquals(3, allAgain.faultTotal());
+            assertEquals(1, allAgain.topEquipment().size());
+            assertEquals(5, allAgain.topEquipment().getFirst().count());
+            assertEquals(3, recentAgain.topEquipment().getFirst().count());
+            assertEquals("全部时间 · 按实际借用次数", StatisticsCopy.rankingScope(StatisticsRange.ofRecent(false)));
+            assertEquals("近30天 · 按实际借用次数", StatisticsCopy.rankingScope(StatisticsRange.ofRecent(true)));
         } finally {
             if(previous==null) System.clearProperty("camera.db.config");
             else System.setProperty("camera.db.config",previous);

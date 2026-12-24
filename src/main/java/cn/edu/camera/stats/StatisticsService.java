@@ -15,9 +15,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-/** 管理统计页的只读查询：类别/状态占比、热门器材、故障概览。 */
+/**
+ * 管理统计页的只读查询。口径固定如下：
+ * <ul>
+ *   <li>库存快照（不随范围变化）：类别占比、状态占比、器材总数、维修中数量。</li>
+ *   <li>所选范围流量：借用次数与实际领用时间在范围内的借用排行；故障次数与范围内的故障上报。</li>
+ * </ul>
+ */
 public final class StatisticsService {
     public static final int TOP = 10;
+    public static final int RECENT_DAYS = 30;
     // Count actual loans per model, then choose one available physical asset for booking.
     private static final String TOP_EQUIPMENT = """
             WITH totals AS (
@@ -51,7 +58,7 @@ public final class StatisticsService {
 
     public Snapshot load(boolean last30Days) {
         try (Connection connection = Database.openConnection()) {
-            LocalDateTime since = last30Days ? LocalDateTime.now().minusDays(30) : null;
+            LocalDateTime since = last30Days ? LocalDateTime.now().minusDays(RECENT_DAYS) : null;
             List<CategorySlice> categories = categories(connection);
             List<StatusSlice> statuses = statuses(connection);
             long equipmentTotal = count(connection, "SELECT COUNT(*) FROM equipment");

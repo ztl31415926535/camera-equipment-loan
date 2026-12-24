@@ -30,6 +30,7 @@ public final class EquipmentRankingChart extends VBox {
 
     private final VBox rows = new VBox(3);
     private final Label units = new Label("借用次数");
+    private final Label scope = new Label(StatisticsCopy.DEFAULT_RANKING_SCOPE);
     private final Map<StatisticsService.EquipmentRank, DoubleProperty> widths = new HashMap<>();
     private List<StatisticsService.EquipmentRank> items = List.of();
     private Timeline animation;
@@ -42,10 +43,13 @@ public final class EquipmentRankingChart extends VBox {
         setSpacing(10);
         var title = new Label("热门器材 TOP" + StatisticsService.TOP);
         title.getStyleClass().add("section-title");
+        scope.getStyleClass().add("rank-unit");
+        scope.setAccessibleText("排行口径：" + scope.getText());
+        Tooltip.install(scope, new Tooltip("按实际领用时间统计已借用次数；统计范围以页面选择为准。"));
         units.getStyleClass().add("rank-unit");
         var spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        var heading = new HBox(8, title, spacer, units);
+        var heading = new HBox(8, title, scope, spacer, units);
         heading.setAlignment(Pos.CENTER_LEFT);
         getChildren().addAll(heading, rows);
         showEmpty();
@@ -66,6 +70,13 @@ public final class EquipmentRankingChart extends VBox {
         openBooking = handler;
         Object interval = java.awt.Toolkit.getDefaultToolkit().getDesktopProperty("awt.multiClickInterval");
         pendingBooking.setDuration(Duration.millis(interval instanceof Number ms ? ms.doubleValue() + 15 : 515));
+    }
+
+    /** 页面口径标签（如“全部时间 · 按实际借用次数”）；不传时保持中性的“按实际借用次数”。 */
+    public void setScopeLabel(String text) {
+        String label = text == null || text.isBlank() ? StatisticsCopy.DEFAULT_RANKING_SCOPE : text.trim();
+        scope.setText(label);
+        scope.setAccessibleText("排行口径：" + label);
     }
 
     public void setItems(List<StatisticsService.EquipmentRank> ranks, boolean replayEntrance) {
@@ -126,10 +137,11 @@ public final class EquipmentRankingChart extends VBox {
         var name = new Label(rank.name());
         name.getStyleClass().add("rank-name");
         name.setMinWidth(0);
-        var model = new Label(rank.model() + (openBooking != null && rank.equipmentId() == 0 ? " · 暂无可借" : ""));
-        model.getStyleClass().add("rank-model");
-        model.setMinWidth(0);
-        var identity = new VBox(1, name, model);
+        boolean available = rank.equipmentId() != 0;
+        var meta = new Label(StatisticsCopy.rankingMeta(rank.category(), rank.name(), rank.model(), available));
+        meta.getStyleClass().add("rank-model");
+        meta.setMinWidth(0);
+        var identity = new VBox(1, name, meta);
         identity.setMinWidth(130);
         identity.setPrefWidth(248);
 
@@ -146,10 +158,10 @@ public final class EquipmentRankingChart extends VBox {
         fill.prefWidthProperty().bind(track.widthProperty().multiply(extent));
         HBox.setHgrow(track, Priority.ALWAYS);
 
-        var count = new Label(Long.toString(rank.count()));
+        var count = new Label(StatisticsCopy.borrowTimesText(rank.count()));
         count.getStyleClass().add("rank-count");
         count.setMinWidth(Region.USE_PREF_SIZE);
-        count.setPrefWidth(72);
+        count.setPrefWidth(78);
         count.setAlignment(Pos.CENTER_RIGHT);
 
         var row = new HBox(12, number, identity, track, count);
@@ -157,10 +169,12 @@ public final class EquipmentRankingChart extends VBox {
         row.setAlignment(Pos.CENTER_LEFT);
         row.setFocusTraversable(true);
         row.getStyleClass().add("rank-interactive");
-        String detail = rank.name() + " · " + rank.model() + " · 借用 " + rank.count() + " 次";
+        String detail = StatisticsCopy.rankingDetail(
+                rank.category(), rank.name(), rank.model(), rank.count(), available);
         row.setAccessibleText("第 " + position + " 名，" + detail);
         row.setAccessibleHelp(openBooking == null ? "按 Enter 查看详情" : "按 Enter 预约，按 Shift+Enter 查看详情");
-        Tooltip.install(row, new Tooltip(detail + "\n双击查看详情"));
+        String clickHint = openBooking == null ? "双击查看详情" : "单击预约，双击查看详情";
+        Tooltip.install(row, new Tooltip(detail + "\n" + clickHint));
         row.setOnMouseClicked(event -> {
             if (event.getButton() != MouseButton.PRIMARY) return;
             pendingBooking.stop();

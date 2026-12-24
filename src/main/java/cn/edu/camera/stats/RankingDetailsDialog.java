@@ -27,11 +27,12 @@ public final class RankingDetailsDialog {
         var dialog = new Dialog<ButtonType>();
         dialog.initOwner(owner);
         dialog.setTitle("热门器材详情");
-        dialog.setHeaderText(rank.name());
+        dialog.setHeaderText(StatisticsCopy.equipmentTitle(rank.name(), rank.model()));
         var dialogPane = dialog.getDialogPane();
         dialogPane.getButtonTypes().add(ButtonType.CLOSE);
-        dialogPane.getStylesheets().add(
-                RankingDetailsDialog.class.getResource("/styles/app.css").toExternalForm());
+        dialogPane.getStylesheets().addAll(
+                RankingDetailsDialog.class.getResource("/styles/app.css").toExternalForm(),
+                RankingDetailsDialog.class.getResource("/styles/stats-ux.css").toExternalForm());
 
         Rectangle2D screen = Screen.getScreensForRectangle(owner.getX(), owner.getY(), owner.getWidth(), owner.getHeight())
                 .stream().findFirst().orElse(Screen.getPrimary()).getVisualBounds();
@@ -57,7 +58,10 @@ public final class RankingDetailsDialog {
     }
 
     private static VBox detailCard(StatisticsService.EquipmentRank rank, VBox detail) {
-        var summary = new Label("借用 " + rank.count() + " 次 · 同型号器材资料");
+        String availability = rank.equipmentId() == 0 ? " · 该型号暂无可借器材" : "";
+        var summary = new Label("类别：" + StatisticsCopy.categoryLabel(rank.category())
+                + " · 借用 " + StatisticsCopy.borrowTimesText(rank.count())
+                + " · 同型号器材资料" + availability);
         summary.getStyleClass().add("status-strip");
         summary.setWrapText(true);
         summary.setMaxWidth(Double.MAX_VALUE);

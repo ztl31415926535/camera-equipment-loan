@@ -1,0 +1,66 @@
+/* 管理统计页专用的口径说明、加载、失败与过期数据提示；不修改公共 app.css / upgrade.css。 */
+.stats-scope-note {
+    -fx-background-color: #edf5f8;
+    -fx-background-radius: 8;
+    -fx-border-color: #cfe1e8;
+    -fx-border-radius: 8;
+    -fx-padding: 8 12 8 12;
+    -fx-font-size: 12px;
+    -fx-text-fill: #284b5e;
+}
+
+.stats-loading-pane {
+    -fx-background-color: #f6fafb;
+    -fx-background-radius: 8;
+    -fx-border-color: #dbe8ed;
+    -fx-border-radius: 8;
+    -fx-padding: 14 12 14 12;
+}
+
+.stats-loading-text {
+    -fx-text-fill: #425d70;
+    -fx-font-size: 13px;
+}
+
+.stats-error-pane {
+    -fx-background-color: #fff4f2;
+    -fx-background-radius: 10;
+    -fx-border-color: #e3a49d;
+    -fx-border-width: 1;
+    -fx-border-radius: 10;
+    -fx-padding: 16;
+}
+
+.stats-error-title {
+    -fx-text-fill: #982f27;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+
+.stats-error-detail {
+    -fx-text-fill: #742f29;
+    -fx-font-size: 13px;
+}
+
+.stats-error-hint {
+    -fx-text-fill: #566b7d;
+    -fx-font-size: 12px;
+}
+
+.stats-stale-banner {
+    -fx-background-color: #fff8e8;
+    -fx-background-radius: 8;
+    -fx-border-color: #e7c878;
+    -fx-border-radius: 8;
+    -fx-padding: 9 12 9 12;
+}
+
+.stats-stale-text {
+    -fx-text-fill: #745115;
+    -fx-font-size: 12px;
+}
+
+.stats-feedback-error {
+    -fx-text-fill: #b03a30;
+    -fx-font-weight: bold;
+}

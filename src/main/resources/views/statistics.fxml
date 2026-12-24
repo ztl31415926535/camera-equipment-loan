@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
+
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.geometry.Insets?>
 <ScrollPane xmlns:fx="http://javafx.com/fxml/1" fx:controller="cn.edu.camera.stats.StatisticsController"
-            fitToWidth="true" hbarPolicy="NEVER" styleClass="statistics-scroll" stylesheets="@../styles/upgrade.css">
+            fitToWidth="true" hbarPolicy="NEVER" styleClass="statistics-scroll"
+            stylesheets="@../styles/upgrade.css, @../styles/stats-ux.css">
   <VBox styleClass="page" spacing="14">
     <padding><Insets top="18" right="20" bottom="18" left="20"/></padding>
     <HBox alignment="CENTER_LEFT" spacing="12" styleClass="page-header">
@@ -19,40 +21,67 @@
       <Button fx:id="refreshButton" text="刷新" onAction="#refresh"/>
     </HBox>
 
-    <HBox spacing="12">
-      <VBox styleClass="metric-card" HBox.hgrow="ALWAYS" spacing="2">
-        <Label fx:id="metricEquipment" text="0" styleClass="metric-value"/>
-        <Label text="器材总数" styleClass="metric-caption"/>
-      </VBox>
-      <VBox styleClass="metric-card" HBox.hgrow="ALWAYS" spacing="2">
-        <Label fx:id="metricBorrows" text="0" styleClass="metric-value"/>
-        <Label text="累计借用次数" styleClass="metric-caption"/>
-      </VBox>
-      <VBox styleClass="metric-card" HBox.hgrow="ALWAYS" spacing="2">
-        <Label fx:id="metricFaults" text="0" styleClass="metric-value"/>
-        <Label text="累计故障次数" styleClass="metric-caption"/>
-      </VBox>
-      <VBox styleClass="metric-card" HBox.hgrow="ALWAYS" spacing="2">
-        <Label fx:id="metricMaintenance" text="0" styleClass="metric-value"/>
-        <Label text="维修中数量" styleClass="metric-caption"/>
-      </VBox>
+    <Label fx:id="scopeNote" styleClass="stats-scope-note" wrapText="true" maxWidth="Infinity"
+           text="器材总数、维修中数量与两张占比图为当前库存快照；借用次数、故障次数与热门器材榜随所选范围变化。"/>
+
+    <HBox fx:id="loadingPane" alignment="CENTER_LEFT" spacing="10" styleClass="stats-loading-pane">
+      <ProgressIndicator progress="-1" prefWidth="26" prefHeight="26" minWidth="26" minHeight="26" maxWidth="26" maxHeight="26"/>
+      <Label fx:id="loadingLabel" text="正在加载「全部时间」统计数据…" styleClass="stats-loading-text"/>
     </HBox>
 
-    <GridPane hgap="12">
-      <columnConstraints>
-        <ColumnConstraints percentWidth="50"/>
-        <ColumnConstraints percentWidth="50"/>
-      </columnConstraints>
-      <VBox spacing="6" minWidth="0">
-        <Label text="器材类别占比" styleClass="section-title"/>
-        <VBox fx:id="categoryBox"/>
-      </VBox>
-      <VBox spacing="6" minWidth="0" GridPane.columnIndex="1">
-        <Label text="器材状态占比" styleClass="section-title"/>
-        <VBox fx:id="statusBox"/>
-      </VBox>
-    </GridPane>
+    <VBox fx:id="statsErrorPane" spacing="8" styleClass="stats-error-pane" visible="false" managed="false">
+      <Label fx:id="statsErrorTitle" text="统计数据加载失败" styleClass="stats-error-title"/>
+      <Label fx:id="statsErrorDetail" text="未能读取统计数据，页面未显示任何指标与图表。"
+             styleClass="stats-error-detail" wrapText="true" maxWidth="Infinity"/>
+      <HBox alignment="CENTER_LEFT" spacing="10">
+        <Button fx:id="retry" text="重新加载" onAction="#retryLoad"/>
+        <Label text="加载成功后会显示真实指标、占比图与排行榜；加载失败不代表数据为 0。"
+               styleClass="stats-error-hint" wrapText="true"/>
+      </HBox>
+    </VBox>
 
-    <VBox fx:id="rankingHost"/>
+    <HBox fx:id="staleBanner" spacing="10" alignment="CENTER_LEFT" styleClass="stats-stale-banner"
+          visible="false" managed="false">
+      <Label fx:id="staleMessage" styleClass="stats-stale-text" wrapText="true" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+      <Button fx:id="staleRetryButton" text="重试刷新" onAction="#staleRetry"/>
+    </HBox>
+
+    <VBox fx:id="statsContent" spacing="14" visible="false" managed="false">
+      <HBox spacing="12">
+        <VBox styleClass="metric-card" HBox.hgrow="ALWAYS" spacing="2">
+          <Label fx:id="metricEquipment" text="—" styleClass="metric-value"/>
+          <Label fx:id="metricEquipmentCaption" text="器材总数（当前库存快照）" styleClass="metric-caption" wrapText="true"/>
+        </VBox>
+        <VBox styleClass="metric-card" HBox.hgrow="ALWAYS" spacing="2">
+          <Label fx:id="metricBorrows" text="—" styleClass="metric-value"/>
+          <Label fx:id="metricBorrowsCaption" text="累计借用次数（全部时间）" styleClass="metric-caption" wrapText="true"/>
+        </VBox>
+        <VBox styleClass="metric-card" HBox.hgrow="ALWAYS" spacing="2">
+          <Label fx:id="metricFaults" text="—" styleClass="metric-value"/>
+          <Label fx:id="metricFaultsCaption" text="累计故障次数（全部时间）" styleClass="metric-caption" wrapText="true"/>
+        </VBox>
+        <VBox styleClass="metric-card" HBox.hgrow="ALWAYS" spacing="2">
+          <Label fx:id="metricMaintenance" text="—" styleClass="metric-value"/>
+          <Label fx:id="metricMaintenanceCaption" text="维修中数量（当前库存快照）" styleClass="metric-caption" wrapText="true"/>
+        </VBox>
+      </HBox>
+
+      <GridPane hgap="12">
+        <columnConstraints>
+          <ColumnConstraints percentWidth="50"/>
+          <ColumnConstraints percentWidth="50"/>
+        </columnConstraints>
+        <VBox spacing="6" minWidth="0">
+          <Label text="器材类别占比（当前库存快照）" styleClass="section-title"/>
+          <VBox fx:id="categoryBox"/>
+        </VBox>
+        <VBox spacing="6" minWidth="0" GridPane.columnIndex="1">
+          <Label text="器材状态占比（当前库存快照）" styleClass="section-title"/>
+          <VBox fx:id="statusBox"/>
+        </VBox>
+      </GridPane>
+
+      <VBox fx:id="rankingHost"/>
+    </VBox>
   </VBox>
 </ScrollPane>
