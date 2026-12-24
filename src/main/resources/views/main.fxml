@@ -6,7 +6,7 @@
     <padding><Insets top="14" right="24" bottom="0" left="24"/></padding>
     <HBox alignment="CENTER_LEFT" spacing="12">
       <Label text="学院摄影器材预约与借还系统" styleClass="title"/>
-      <Region HBox.hgrow="ALWAYS"/><Label fx:id="identity" styleClass="identity-chip"/>
+      <Region HBox.hgrow="ALWAYS"/><Label fx:id="identity" styleClass="identity-chip" maxWidth="360" minWidth="0" textOverrun="ELLIPSIS"/>
       <Button text="退出登录" onAction="#logout" styleClass="ghost"/>
     </HBox>
     <Button fx:id="adminFaultBanner" visible="false" managed="false" maxWidth="Infinity"

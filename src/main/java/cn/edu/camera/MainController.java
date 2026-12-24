@@ -1,5 +1,6 @@
 package cn.edu.camera;
 
+import cn.edu.camera.auth.IdentityText;
 import cn.edu.camera.auth.UserSession;
 import cn.edu.camera.common.BackgroundTasks;
 import cn.edu.camera.replacement.ReplacementController;
@@ -31,7 +32,7 @@ public class MainController {
     private boolean signedOut;
     @FXML private void initialize() {
         var user=UserSession.current();
-        identity.setText(user.displayName()+" · "+(user.isAdmin()?"管理员":"学生"));
+        identity.setText(IdentityText.label(user));
         for(Button b:new Button[]{equipmentButton,checkoutNavButton,replacementNavButton,statisticsButton}) {
             b.setVisible(user.isAdmin()); b.setManaged(user.isAdmin());
         }
