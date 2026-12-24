@@ -76,11 +76,29 @@ class BookingIntegrationTest {
                     statement.executeUpdate("UPDATE reservation SET status='CHECKED_OUT', start_at=NOW()-INTERVAL 2 DAY, end_at=NOW()-INTERVAL 1 DAY WHERE id=" + approved);
                 }
                 assertTrue(student.hasConflict(camera, interval));
+                var overdueRejected = assertThrows(IllegalArgumentException.class,
+                        () -> student.submit(camera, new TimeWindow(start.plusDays(1), start.plusDays(1).plusHours(2)), "逾期器材仍可约"));
+                assertTrue(overdueRejected.getMessage().contains("逾期未还"));
                 try (var connection = connections.open(); var statement = connection.createStatement()) {
                     statement.executeUpdate("UPDATE equipment SET status='MAINTENANCE' WHERE id=" + camera);
                 }
                 assertThrows(IllegalArgumentException.class, () -> student.submit(camera, new TimeWindow(start.plusDays(1), start.plusDays(1).plusHours(2)), "维修器材"));
                 assertEquals(2, student.load().equipment().size());
+                long thirdCamera = data.equipment().get(2).id();
+                long expiredApproval = student.submit(thirdCamera, interval, "过期审批可撤回");
+                try (var connection = connections.open(); var statement = connection.createStatement()) {
+                    statement.executeUpdate("UPDATE reservation SET status='APPROVED', start_at=NOW()-INTERVAL 2 DAY, end_at=NOW()-INTERVAL 1 DAY WHERE id=" + expiredApproval);
+                }
+                student.cancel(expiredApproval);
+                assertEquals(ReservationStatus.CANCELLED, student.load().bookings().stream()
+                        .filter(b -> b.id() == expiredApproval).findFirst().orElseThrow().status());
+                long replacementRequired = student.submit(thirdCamera, interval, "待换机可撤回");
+                try (var connection = connections.open(); var statement = connection.createStatement()) {
+                    statement.executeUpdate("UPDATE reservation SET status='REPLACEMENT_REQUIRED' WHERE id=" + replacementRequired);
+                }
+                student.cancel(replacementRequired);
+                assertEquals(ReservationStatus.CANCELLED, student.load().bookings().stream()
+                        .filter(b -> b.id() == replacementRequired).findFirst().orElseThrow().status());
                 long secondCamera = data.equipment().get(1).id();
                 var gate = new CountDownLatch(1);
                 try (var pool = Executors.newFixedThreadPool(2)) {
