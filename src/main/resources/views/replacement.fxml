@@ -67,11 +67,13 @@
     <VBox spacing="9" styleClass="data-card" VBox.vgrow="ALWAYS">
       <HBox spacing="10" alignment="CENTER_LEFT">
         <Label text="受影响的预约" styleClass="section-title"/>
-        <Label fx:id="impactSummary" styleClass="muted"/>
-        <Region HBox.hgrow="ALWAYS"/>
-        <Label text="审批状态" styleClass="field-label"/>
-        <ComboBox fx:id="impactFilter" prefWidth="132" accessibleText="按审批状态筛选受影响的预约"/>
+        <Label fx:id="impactSummary" wrapText="true" minWidth="0" maxWidth="Infinity"
+               HBox.hgrow="ALWAYS" styleClass="muted"/>
+        <Label text="状态筛选" styleClass="field-label"/>
+        <ComboBox fx:id="impactFilter" prefWidth="132" accessibleText="按预约状态筛选受影响的预约"/>
       </HBox>
+      <Label fx:id="checkedOutNotice" wrapText="true" visible="false" managed="false"
+             minWidth="0" maxWidth="Infinity" styleClass="replacement-return-warning"/>
       <TableView fx:id="affectedReservations" styleClass="replacement-table" VBox.vgrow="ALWAYS"
                  minHeight="180" prefHeight="228">
         <columns>

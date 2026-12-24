@@ -6,6 +6,7 @@ import cn.edu.camera.model.EquipmentStatus;
 import cn.edu.camera.model.ReservationStatus;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 
@@ -20,7 +21,17 @@ public class ReplacementService {
                            List<AffectedReservation> affected) {
     }
 
-    public record FaultReceipt(int newlyWaiting, long pendingAffected) {}
+    public record FaultReceipt(int newlyWaiting, long pendingAffected,
+                               long checkedOutAffected, long overdueAffected) {
+        public FaultReceipt(int newlyWaiting, long pendingAffected) {
+            this(newlyWaiting, pendingAffected, 0, 0);
+        }
+
+        public String checkedOutLine() {
+            if (checkedOutAffected == 0) return "";
+            return "已领用需先归还 " + checkedOutAffected + " 条（其中逾期 " + overdueAffected + " 条）";
+        }
+    }
 
     public record ReplacementOptions(AffectedReservation reservation, List<EquipmentItem> candidates) {}
 
@@ -70,11 +81,15 @@ public class ReplacementService {
                     throw new IllegalArgumentException("已退役器材不能登记换机。");
                 }
                 if (reportId != null) StudentFaultRepository.requirePending(connection, reportId, equipmentId);
+                if (reportId == null && equipment.status() == EquipmentStatus.MAINTENANCE) {
+                    throw new IllegalArgumentException("该器材已在维修中，无需重复登记故障。请刷新核对受影响的预约。");
+                }
                 int newlyWaiting = repository.reportFaultLocked(connection, equipmentId, adminId, faultReason);
-                long pending = repository.affected(connection, equipmentId).stream()
-                        .filter(row -> row.status() == ReservationStatus.PENDING).count();
+                ReplacementImpact impact = ReplacementImpact.of(
+                        repository.affected(connection, equipmentId), LocalDateTime.now());
                 connection.commit();
-                return new FaultReceipt(newlyWaiting, pending);
+                return new FaultReceipt(newlyWaiting, impact.pending(),
+                        impact.checkedOut(), impact.overdue());
             } catch (SQLException | RuntimeException ex) {
                 rollback(connection, ex);
                 throw ex;

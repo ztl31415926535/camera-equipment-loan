@@ -133,8 +133,9 @@ public class ReplacementRepository {
                 JOIN app_user u ON u.id=r.student_id
                 JOIN equipment e ON e.id=r.equipment_id
                 WHERE r.equipment_id=?
-                      AND r.status IN ('PENDING','APPROVED','REPLACEMENT_REQUIRED')
-                      AND r.end_at > CURRENT_TIMESTAMP
+                      AND ((r.status IN ('PENDING','APPROVED','REPLACEMENT_REQUIRED')
+                            AND r.end_at > CURRENT_TIMESTAMP)
+                           OR r.status='CHECKED_OUT')
                 ORDER BY r.start_at, r.id
                 """)) {
             query.setLong(1, equipmentId);

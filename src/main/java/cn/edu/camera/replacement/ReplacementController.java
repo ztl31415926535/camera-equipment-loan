@@ -7,6 +7,7 @@ import cn.edu.camera.equipment.EquipmentService;
 import cn.edu.camera.model.EquipmentStatus;
 import cn.edu.camera.model.ReservationStatus;
 import cn.edu.camera.ui.UiMotion;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -17,7 +18,6 @@ import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
-import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
@@ -34,7 +34,7 @@ import javafx.util.Duration;
 
 public class ReplacementController implements AutoCloseable {
     enum ImpactFilter {
-        ALL("全部"), APPROVED("已批准"), UNAPPROVED("未批准");
+        ALL("全部"), WAITING("待换机"), APPROVED("已批准"), PENDING("待审批"), CHECKED_OUT("已领用");
 
         private final String label;
         ImpactFilter(String label) { this.label = label; }
@@ -43,9 +43,10 @@ public class ReplacementController implements AutoCloseable {
         boolean includes(AffectedReservation row) {
             return switch (this) {
                 case ALL -> true;
-                case APPROVED -> row.status() == ReservationStatus.APPROVED
-                        || row.status() == ReservationStatus.REPLACEMENT_REQUIRED;
-                case UNAPPROVED -> row.status() == ReservationStatus.PENDING;
+                case WAITING -> row.status() == ReservationStatus.REPLACEMENT_REQUIRED;
+                case APPROVED -> row.status() == ReservationStatus.APPROVED;
+                case PENDING -> row.status() == ReservationStatus.PENDING;
+                case CHECKED_OUT -> row.status() == ReservationStatus.CHECKED_OUT;
             };
         }
     }
@@ -54,13 +55,13 @@ public class ReplacementController implements AutoCloseable {
     @FXML private Button studentFaultInboxButton;
     @FXML private ScrollPane replacementPage;
     @FXML private TextArea reason;
-    @FXML private Label selectedName, selectedMeta, result, impactSummary;
+    @FXML private Label selectedName, selectedMeta, result, impactSummary, checkedOutNotice;
     @FXML private HBox workflowStepOne, workflowStepTwo, workflowStepThree;
     @FXML private Region workflowLineOne, workflowLineTwo;
     @FXML private ComboBox<ImpactFilter> impactFilter;
     @FXML private TableView<AffectedReservation> affectedReservations;
     @FXML private TableColumn<AffectedReservation, String> reservationIdColumn, studentColumn, timeColumn, purposeColumn;
-    @FXML private TableColumn<AffectedReservation, ReservationStatus> reservationStatusColumn;
+    @FXML private TableColumn<AffectedReservation, AffectedReservation> reservationStatusColumn;
 
     private static final DateTimeFormatter DISPLAY_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private final String username = UserSession.current().username();
@@ -82,20 +83,22 @@ public class ReplacementController implements AutoCloseable {
         studentColumn.setCellValueFactory(c -> text(c.getValue().studentName()));
         timeColumn.setCellValueFactory(c -> text(c.getValue().start().format(DISPLAY_TIME)
                 + "\n" + c.getValue().end().format(DISPLAY_TIME)));
-        reservationStatusColumn.setCellValueFactory(c -> new ReadOnlyObjectWrapper<>(c.getValue().status()));
+        reservationStatusColumn.setCellValueFactory(c -> new ReadOnlyObjectWrapper<>(c.getValue()));
         reservationStatusColumn.setCellFactory(column -> new TableCell<>() {
             private final Label chip = new Label();
 
-            @Override protected void updateItem(ReservationStatus status, boolean empty) {
-                super.updateItem(status, empty);
-                if (empty || status == null) {
+            @Override protected void updateItem(AffectedReservation row, boolean empty) {
+                super.updateItem(row, empty);
+                if (empty || row == null) {
                     setGraphic(null);
                     return;
                 }
-                chip.setText(status.label());
-                chip.getStyleClass().setAll("label", "replacement-status", switch (status) {
+                LocalDateTime now = LocalDateTime.now();
+                chip.setText(row.statusText(now));
+                chip.getStyleClass().setAll("label", "replacement-status", switch (row.status()) {
                     case APPROVED -> "replacement-approved";
                     case REPLACEMENT_REQUIRED -> "replacement-waiting";
+                    case CHECKED_OUT -> row.overdueAt(now) ? "replacement-overdue" : "replacement-checked-out";
                     default -> "replacement-pending";
                 });
                 setGraphic(chip);
@@ -183,11 +186,20 @@ public class ReplacementController implements AutoCloseable {
             previewReady = true;
             updateEquipmentSummary();
             filterAffected();
-            if (receiptText == null) updateWorkflow(2);
+            if (receiptText == null
+                    && (selected.status() != EquipmentStatus.MAINTENANCE || selectedStudentFault != null)) {
+                updateWorkflow(2);
+            }
             updateActions();
-            result.setText(receiptText == null
-                    ? (affected.isEmpty() ? "核对完成，该器材没有未结束的受影响预约。" : "核对完成。请检查预约状态并填写故障原因。")
-                    : receiptText);
+            if (receiptText != null) {
+                result.setText(receiptText);
+            } else if (selected.status() == EquipmentStatus.MAINTENANCE && selectedStudentFault == null) {
+                result.setText(affected.isEmpty()
+                        ? "该器材已在维修中，无需重复登记故障；当前没有未结束的受影响预约。"
+                        : "该器材已在维修中，无需重复登记故障；可在下方查看受影响的预约。");
+            } else {
+                result.setText(affected.isEmpty() ? "核对完成，该器材没有未结束的受影响预约。" : "核对完成。请检查预约状态并填写故障原因。");
+            }
         }, error -> {
             result.setText(receiptText == null
                     ? "读取预约失败，请刷新重试。" + BackgroundTasks.message(error)
@@ -268,16 +280,26 @@ public class ReplacementController implements AutoCloseable {
         affectedReservations.getSelectionModel().clearSelection();
         var filter = impactFilter.getValue();
         affectedReservations.getItems().setAll(affected.stream().filter(filter::includes).toList());
-        long unapproved = affected.stream().filter(ImpactFilter.UNAPPROVED::includes).count();
-        impactSummary.setText(previewReady
-                ? "已批准 " + (affected.size() - unapproved) + " 条 · 未批准 " + unapproved + " 条" : "");
+        ReplacementImpact impact = ReplacementImpact.of(affected, LocalDateTime.now());
+        impactSummary.setText(previewReady ? impact.summary() : "");
+        boolean showReturnNotice = previewReady && impact.hasCheckedOut();
+        checkedOutNotice.setVisible(showReturnNotice);
+        checkedOutNotice.setManaged(showReturnNotice);
+        checkedOutNotice.setText(showReturnNotice
+                ? impact.checkedOutLine() + "：原预约保持「已领用」，不会自动换机。请先办理归还并完成归还验收。"
+                : "");
         affectedReservations.setPlaceholder(new Label(previewReady
-                ? "没有符合筛选条件的受影响预约。" : "选择器材后核对受影响的预约。"));
+                ? (affected.isEmpty() ? "该器材当前没有未结束的受影响预约。" : "没有符合筛选条件的受影响预约。")
+                : "选择器材后核对受影响的预约。"));
     }
 
     @FXML
     private void reportFault() {
         if (selected == null || !previewReady || busy || receiptMessage != null) return;
+        if (selected.status() == EquipmentStatus.MAINTENANCE && selectedStudentFault == null) {
+            result.setText("该器材已在维修中，无需重复登记故障。请刷新核对受影响的预约。");
+            return;
+        }
         final String faultReason;
         try {
             faultReason = ReplacementService.requireReason(reason.getText());
@@ -286,18 +308,7 @@ public class ReplacementController implements AutoCloseable {
             return;
         }
 
-        long approved = affected.stream().filter(row -> row.status() == ReservationStatus.APPROVED).count();
-        long pending = affected.stream().filter(ImpactFilter.UNAPPROVED::includes).count();
-        var confirmType = new ButtonType("确认登记", ButtonBar.ButtonData.OK_DONE);
-        var confirm = new Alert(Alert.AlertType.CONFIRMATION,
-                "器材将标为维修中。预计 " + approved + " 条已批准预约将转为待换机，另有 "
-                        + pending + " 条待审批预约受影响，继续保持待审批。\n\n故障原因：" + faultReason,
-                confirmType, ButtonType.CANCEL);
-        if (ownerWindow() != null) confirm.initOwner(ownerWindow());
-        confirm.setTitle("确认登记故障");
-        confirm.setHeaderText(selected.assetCode() + " · " + selected.name());
-        confirm.getDialogPane().setPrefWidth(565);
-        if (confirm.showAndWait().orElse(ButtonType.CANCEL) != confirmType) return;
+        if (!FaultConfirmDialog.confirm(ownerWindow(), selected, faultReason, affected, LocalDateTime.now())) return;
 
         long equipmentId = selected.id();
         var studentFault = selectedStudentFault;
@@ -318,6 +329,10 @@ public class ReplacementController implements AutoCloseable {
         updateEquipmentSummary();
         receiptMessage = "故障已登记，器材已标为维修中。本次新增待换机 "
                 + receipt.newlyWaiting() + " 条，另有 " + receipt.pendingAffected() + " 条待审批预约受影响。";
+        if (receipt.checkedOutAffected() > 0) {
+            receiptMessage += "\n" + receipt.checkedOutLine()
+                    + "：原预约保持「已领用」，不会自动换机。请先办理归还并完成归还验收。";
+        }
         result.setText(receiptMessage);
         if (UiMotion.enabled()) {
             updateWorkflow(3);
@@ -326,6 +341,8 @@ public class ReplacementController implements AutoCloseable {
             updateWorkflow(1);
         }
         UiMotion.playSuccessFocus(result);
+        // Make the newly waiting rows visible even if an old status filter was active.
+        impactFilter.setValue(ImpactFilter.ALL);
         loadPreview();
     }
 
@@ -377,11 +394,14 @@ public class ReplacementController implements AutoCloseable {
         clearEquipmentButton.setManaged(canClear);
         clearEquipmentButton.setDisable(busy || !canClear);
         affectedReservations.setDisable(busy);
-        reason.setDisable(busy || receiptMessage != null);
+        // A pending student report is still confirmable; all other maintenance proofs are read-only.
+        boolean maintenance = selected != null && selected.status() == EquipmentStatus.MAINTENANCE
+                && selectedStudentFault == null;
+        reason.setDisable(busy || receiptMessage != null || (previewReady && maintenance));
         impactFilter.setDisable(busy || !previewReady);
         refreshButton.setDisable(busy || selected == null);
         historyButton.setDisable(busy);
-        reportFaultButton.setDisable(busy || !previewReady || receiptMessage != null);
+        reportFaultButton.setDisable(busy || !previewReady || receiptMessage != null || maintenance);
     }
 
     private Window ownerWindow() {

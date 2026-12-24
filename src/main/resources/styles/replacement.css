@@ -62,3 +62,96 @@
     -fx-background-color: #874900;
     -fx-text-fill: white;
 }
+
+.replacement-return-warning {
+    -fx-background-color: #fff4dc;
+    -fx-border-color: #e7b75c;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-padding: 10 12;
+    -fx-text-fill: #7b4b00;
+}
+.replacement-checked-out {
+    -fx-background-color: #e6eefc;
+    -fx-text-fill: #2c4f8a;
+}
+.replacement-overdue {
+    -fx-background-color: #fde2df;
+    -fx-text-fill: #9c2f14;
+}
+.replacement-table .table-row-cell:selected .replacement-checked-out {
+    -fx-background-color: #2c4f8a;
+    -fx-text-fill: white;
+}
+.replacement-table .table-row-cell:selected .replacement-overdue {
+    -fx-background-color: #9c2f14;
+    -fx-text-fill: white;
+}
+
+/* Fault confirmation dialog: wraps long reasons inside a resizable scrolling pane. */
+.fault-confirm-pane {
+    -fx-background-color: #f5f8fb;
+}
+.fault-confirm-scroll, .fault-confirm-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+.fault-confirm-body {
+    -fx-background-color: transparent;
+}
+.fault-confirm-title {
+    -fx-font-size: 21px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #173953;
+}
+.fault-confirm-subtitle {
+    -fx-text-fill: #516c7f;
+}
+.fault-confirm-card {
+    -fx-background-color: #ffffff;
+    -fx-background-radius: 10;
+    -fx-border-color: #dce6ed;
+    -fx-border-radius: 10;
+    -fx-padding: 12 14;
+}
+.fault-confirm-kicker {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #5a7588;
+}
+.fault-confirm-equipment {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #173953;
+}
+.fault-confirm-reason {
+    -fx-font-size: 15px;
+    -fx-text-fill: #173953;
+}
+.fault-confirm-impact-line {
+    -fx-text-fill: #243d52;
+}
+.fault-confirm-hint {
+    -fx-font-size: 12px;
+    -fx-text-fill: #5a7588;
+}
+.fault-confirm-warning {
+    -fx-background-color: #fff4dc;
+    -fx-border-color: #e7b75c;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 12 14;
+}
+.fault-confirm-warning-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #7b4b00;
+}
+.fault-confirm-warning-text {
+    -fx-text-fill: #7b4b00;
+}
+.fault-confirm-primary {
+    -fx-background-color: #b45309;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+}
