@@ -58,30 +58,34 @@ public class BookingRepository {
         try {
             return queryMyBookings(connection, studentId, """
                     EXISTS (SELECT 1 FROM student_fault_report f WHERE f.reservation_id=r.id AND f.reporter_id=r.student_id)
+                    """, """
+                    EXISTS (SELECT 1 FROM student_fault_report f WHERE f.reservation_id=r.id AND f.reporter_id=r.student_id AND f.handled_at IS NULL)
                     """);
         } catch (SQLException error) {
             // Older databases can still show bookings before the student fault table is installed.
             if (error.getErrorCode() != 1146 || !"42S02".equals(error.getSQLState())) throw error;
-            return queryMyBookings(connection, studentId, "FALSE");
+            return queryMyBookings(connection, studentId, "FALSE", "FALSE");
         }
     }
 
-    private List<BookingRecord> queryMyBookings(Connection connection, long studentId, String faultReported) throws SQLException {
+    private List<BookingRecord> queryMyBookings(Connection connection, long studentId, String faultReported,
+                                                 String faultPending) throws SQLException {
         var result = new ArrayList<BookingRecord>();
         try (var query = connection.prepareStatement("""
                 SELECT r.id, e.asset_code, e.name, r.start_at, r.end_at, r.purpose,
                        r.status, r.review_note, r.return_note, (%s) AS maintenance_affected,
-                       (%s) AS fault_reported
+                       (%s) AS fault_reported, (%s) AS fault_pending
                 FROM reservation r JOIN equipment e ON e.id=r.equipment_id
                 WHERE r.student_id=? ORDER BY r.created_at DESC, r.id DESC
-                """.formatted(MAINTENANCE_IMPACT, faultReported))) {
+                """.formatted(MAINTENANCE_IMPACT, faultReported, faultPending))) {
             query.setLong(1, studentId);
             try (var rows = query.executeQuery()) {
                 while (rows.next()) {
                     result.add(new BookingRecord(rows.getLong(1), rows.getString(2), rows.getString(3),
                             rows.getTimestamp(4).toLocalDateTime(), rows.getTimestamp(5).toLocalDateTime(),
                             rows.getString(6), ReservationStatus.valueOf(rows.getString(7)), rows.getString(8),
-                            rows.getString(9), rows.getBoolean("maintenance_affected"), rows.getBoolean("fault_reported")));
+                            rows.getString(9), rows.getBoolean("maintenance_affected"), rows.getBoolean("fault_reported"),
+                            rows.getBoolean("fault_pending")));
                 }
             }
         }
@@ -147,6 +151,20 @@ public class BookingRepository {
         }
     }
 
+    /** An overdue loan blocks new requests even when the requested time itself is free. */
+    public boolean hasOverdueLoan(Connection connection, long equipmentId) throws SQLException {
+        try (var query = connection.prepareStatement("""
+                SELECT id FROM reservation
+                WHERE equipment_id=? AND status='CHECKED_OUT' AND end_at <= CURRENT_TIMESTAMP
+                LIMIT 1 FOR UPDATE
+                """)) {
+            query.setLong(1, equipmentId);
+            try (var rows = query.executeQuery()) {
+                return rows.next();
+            }
+        }
+    }
+
     public long insert(Connection connection, long studentId, long equipmentId,
                        TimeWindow requested, String purpose) throws SQLException {
         try (var query = connection.prepareStatement("""
@@ -169,7 +187,9 @@ public class BookingRepository {
     public void cancel(Connection connection, long studentId, long reservationId) throws SQLException {
         try (var query = connection.prepareStatement("""
                 UPDATE reservation SET status='CANCELLED'
-                WHERE id=? AND student_id=? AND status IN ('PENDING','REPLACEMENT_REQUIRED')
+                WHERE id=? AND student_id=?
+                  AND (status IN ('PENDING','REPLACEMENT_REQUIRED')
+                       OR (status='APPROVED' AND end_at <= CURRENT_TIMESTAMP))
                 """)) {
             query.setLong(1, reservationId);
             query.setLong(2, studentId);

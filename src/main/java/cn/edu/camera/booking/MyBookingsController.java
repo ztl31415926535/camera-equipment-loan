@@ -3,6 +3,7 @@ package cn.edu.camera.booking;
 import cn.edu.camera.model.ReservationStatus;
 import cn.edu.camera.replacement.ReplacementService;
 import cn.edu.camera.ui.UiMotion;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.List;
@@ -48,6 +49,8 @@ public class MyBookingsController extends StudentPageController {
         scope.setValue(StudentFilters.Scope.CURRENT);
         scope.valueProperty().addListener((o, old, value) -> { rebuildStatuses(); filter(); });
         status.valueProperty().addListener((o, old, value) -> { if (!filtering) filter(); });
+        status.setButtonCell(statusCell());
+        status.setCellFactory(list -> statusCell());
         keyword.textProperty().addListener((o, old, value) -> filter());
         idColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper("#" + c.getValue().id()));
         equipmentColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().equipmentName()));
@@ -55,7 +58,7 @@ public class MyBookingsController extends StudentPageController {
         endColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().end().format(DISPLAY)));
         returnedColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().returnedLabel()));
         bookings.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        statusColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(statusLabel(c.getValue())));
+        statusColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(statusLabel(c.getValue(), LocalDateTime.now())));
         bookings.setRowFactory(table -> {
             var row = new TableRow<BookingRecord>();
             row.styleProperty().bind(Bindings.createStringBinding(() -> {
@@ -77,17 +80,27 @@ public class MyBookingsController extends StudentPageController {
 
     private void rebuildStatuses() {
         filtering = true;
-        var currentScope = scope.getValue();
-        status.getItems().setAll(Arrays.stream(ReservationStatus.values())
-                .filter(s -> currentScope == StudentFilters.Scope.ALL
-                        || StudentFilters.current(s) == (currentScope == StudentFilters.Scope.CURRENT))
-                .map(s -> new StatusFilter(s.label(), s, booking -> true))
-                .toList());
-        status.getItems().addFirst(ALL);
-        if (currentScope != StudentFilters.Scope.HISTORY) status.getItems().add(AFFECTED);
-        status.getItems().add(REPORTED);
-        status.setValue(ALL);
+        var previous = status.getValue();
+        var options = new java.util.ArrayList<StatusFilter>();
+        options.add(ALL);
+        options.addAll(Arrays.stream(ReservationStatus.values())
+                .map(s -> new StatusFilter(s.label(), s, booking -> true)).toList());
+        options.add(AFFECTED);
+        options.add(REPORTED);
+        status.getItems().setAll(options);
+        status.setValue(previous == null ? ALL : options.stream()
+                .filter(option -> option.label().equals(previous.label())).findFirst().orElse(ALL));
         filtering = false;
+    }
+
+    /** A button cell is needed independently of the popup list; otherwise the selected filter has no text. */
+    private ListCell<StatusFilter> statusCell() {
+        return new ListCell<>() {
+            @Override protected void updateItem(StatusFilter item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : item.label());
+            }
+        };
     }
 
     @FXML private void refresh() {
@@ -139,15 +152,16 @@ public class MyBookingsController extends StudentPageController {
 
     private void filter() {
         if (filtering) return;
+        var now = LocalDateTime.now();
         var previous = bookings.getSelectionModel().getSelectedItem();
         var selectedStatus = status.getValue() == null ? ALL : status.getValue();
-        var matches = StudentFilters.bookings(records, scope.getValue(), selectedStatus.reservationStatus(), keyword.getText());
+        var matches = StudentFilters.bookings(records, scope.getValue(), selectedStatus.reservationStatus(), keyword.getText(), now);
         bookings.getItems().setAll(matches.stream().filter(selectedStatus.matches()).toList());
         bookings.setPlaceholder(new Label("暂无符合条件的预约"));
         bookings.getSelectionModel().clearSelection();
         if (previous != null) bookings.getItems().stream().filter(b -> b.id() == previous.id()).findFirst()
                 .ifPresent(b -> bookings.getSelectionModel().select(b));
-        long current = records.stream().filter(b -> StudentFilters.current(b.status())).count();
+        long current = records.stream().filter(b -> StudentFilters.current(b, now)).count();
         recordCount.setText("当前 " + current + " 条 · 历史 " + (records.size() - current) + " 条 · 本次显示 " + bookings.getItems().size() + " 条");
         updateSelection();
     }
@@ -162,25 +176,28 @@ public class MyBookingsController extends StudentPageController {
     @FXML private void cancel() {
         var selected = bookings.getSelectionModel().getSelectedItem();
         if (selected == null || !cancellable(selected)) return;
+        var body = selected.expiredAt(LocalDateTime.now()) && selected.status() == ReservationStatus.APPROVED
+                ? "借用时段已结束，取消申请 #" + selected.id() + "？取消后仍可在历史记录中查看。如需借用，请重新选择未来时段提交新申请。"
+                : "取消申请 #" + selected.id() + "？取消后仍可在历史记录中查看。";
         var dialog = new Alert(Alert.AlertType.CONFIRMATION,
-                "取消申请 #" + selected.id() + "？取消后仍可在历史记录中查看。", ButtonType.OK, ButtonType.CANCEL);
+                body, ButtonType.OK, ButtonType.CANCEL);
         dialog.initOwner(bookings.getScene().getWindow());
         dialog.setHeaderText("确认取消预约");
         if (dialog.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
         execute(() -> { service.cancel(selected.id()); return selected.id(); },
-                id -> refreshAfterAction("申请 #" + id + " 已取消。", true), "取消结果未确认，请刷新核实。");
+                id -> refreshAfterAction("申请 #" + id + " 已取消。", false), "取消结果未确认，请刷新核实。");
     }
 
     @FXML private void replaceEquipment() {
         var selected = bookings.getSelectionModel().getSelectedItem();
         if (busy || disposed || selected == null || !replaceable(selected)) return;
         new StudentReplacementDialog(bookings.getScene().getWindow(), selected, replacements,
-                () -> refreshAfterAction("换机成功，预约已恢复为已批准。", true)).show();
+                () -> refreshAfterAction("换机成功，预约已恢复为已批准。", false)).show();
     }
 
     @FXML private void reportEquipmentFault() {
         var selected = bookings.getSelectionModel().getSelectedItem();
-        if (busy || disposed || selected == null || selected.status() != ReservationStatus.CHECKED_OUT) return;
+        if (busy || disposed || selected == null || !selected.canReportFault()) return;
         var dialog = new Dialog<String>();
         dialog.initOwner(bookings.getScene().getWindow());
         dialog.setTitle("器材报障");
@@ -196,7 +213,7 @@ public class MyBookingsController extends StudentPageController {
         pane.getButtonTypes().addAll(submit, ButtonType.CANCEL);
         pane.setPrefWidth(520);
         pane.setContent(new javafx.scene.layout.VBox(10, input,
-                new Label("提交后由管理员确认，预约仍按原流程归还。")));
+                new Label("提交后由管理员确认；请先按原流程归还器材，归还验收后由管理员处理故障换机。")));
         var button = (Button)pane.lookupButton(submit);
         button.setId("studentFaultSubmit");
         button.getStyleClass().add("primary");
@@ -207,31 +224,31 @@ public class MyBookingsController extends StudentPageController {
         dialog.setResultConverter(type -> type == submit ? input.getText() : null);
         dialog.showAndWait().ifPresent(reason -> execute(
                 () -> replacements.submitStudentFault(selected.id(), reason),
-                created -> refreshAfterAction(created ? "已提交报障，等待管理员确认。" : "该预约已有报障等待管理员确认。", false),
+                created -> refreshAfterAction(created
+                        ? "已提交报障。请按原流程归还器材；归还验收后由管理员处理换机。"
+                        : "该预约已有待确认的报障，请勿重复提交；请按原流程归还器材。", false),
                 "报障未完成。"));
     }
 
     private boolean cancellable(BookingRecord item) {
-        return item.status() == ReservationStatus.PENDING || item.status() == ReservationStatus.REPLACEMENT_REQUIRED;
+        return item.cancellableAt(LocalDateTime.now());
     }
 
     private boolean replaceable(BookingRecord item) {
-        return item.status() == ReservationStatus.REPLACEMENT_REQUIRED
-                && item.end().isAfter(java.time.LocalDateTime.now());
+        return item.replaceableAt(LocalDateTime.now());
     }
 
     private void updateSelection() {
         var item = bookings.getSelectionModel().getSelectedItem();
+        var now = LocalDateTime.now();
         cancelButton.setDisable(busy || item == null || !cancellable(item));
         replacementButton.setDisable(busy || item == null || !replaceable(item));
-        boolean canReport = item != null && item.status() == ReservationStatus.CHECKED_OUT;
-        reportFaultButton.setVisible(canReport);
-        reportFaultButton.setManaged(canReport);
-        reportFaultButton.setDisable(busy || !canReport);
+        boolean canReport = item != null && item.canReportFault();
         boolean canCancel = item != null && cancellable(item);
         boolean canReplace = item != null && replaceable(item);
         showAction(cancelButton, canCancel);
         showAction(replacementButton, canReplace);
+        showAction(reportFaultButton, canReport);
         bookingActions.setVisible(canCancel || canReplace || canReport);
         bookingActions.setManaged(bookingActions.isVisible());
         if (item == null) {
@@ -241,17 +258,27 @@ public class MyBookingsController extends StudentPageController {
             actionHint.setText("");
             return;
         }
-        detail.setText("预约 #" + item.id() + " · " + statusLabel(item) + " · " + item.equipmentName() + " · " + item.assetCode() + "\n"
+        detail.setText("预约 #" + item.id() + " · " + statusLabel(item, now) + " · " + item.equipmentName() + " · " + item.assetCode() + "\n"
                 + item.start().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + " → "
                 + item.end().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + "\n借用用途：" + item.purpose());
         reviewDetail.setText("审批意见：" + note(item.reviewNote()));
 
         actionHint.setText(switch (item.status()) {
-            case PENDING -> item.maintenanceAffected()
-                    ? "器材正在维修，申请仍待审批。可取消后重新选择器材。"
-                    : "申请已提交，正在等待审批。如不再需要，可取消申请。";
-            case APPROVED -> "申请已批准，请按约定时间联系管理员领用。";
-            case CHECKED_OUT -> "器材已领用，请按时归还。发现故障可提交报障。";
+            case PENDING -> item.expiredAt(now)
+                    ? "申请已过期，尚未审批。可取消后重新选择未来时段申请。"
+                    : item.maintenanceAffected()
+                        ? "器材正在维修，申请仍待审批。可取消后重新选择器材。"
+                        : "申请已提交，正在等待审批。如不再需要，可取消申请。";
+            case APPROVED -> item.expiredAt(now)
+                    ? "已超过原借用时段，尚未领用。可取消后重新选择未来时段申请。"
+                    : "申请已批准，请按约定时间联系管理员领用。";
+            case CHECKED_OUT -> item.faultReported()
+                    ? (item.faultPending()
+                        ? "报障已提交，等待管理员确认。请先按原流程归还器材，归还验收后由管理员处理故障换机。"
+                        : "报障已由管理员确认。请先按原流程归还器材，归还验收后由管理员处理故障换机。")
+                    : (item.overdueAt(now)
+                        ? "器材已领用并已逾期，请尽快归还，归还前暂不可预约该器材。如发现故障，可提交报障；提交后仍须按原流程归还。"
+                        : "器材已领用，请按时归还。如发现故障，可提交报障；提交后仍须按原流程归还，归还验收后由管理员处理换机。");
             case REPLACEMENT_REQUIRED -> replaceable(item)
                     ? "原器材发生故障，请选择替代器材并确认。原借还时间保持不变。"
                     : "原借还时段已结束，可取消这条待换机预约并重新申请。";
@@ -268,8 +295,9 @@ public class MyBookingsController extends StudentPageController {
     }
 
     private static String note(String value) { return value == null || value.isBlank() ? "暂无" : value; }
-    private static String statusLabel(BookingRecord booking) {
-        return booking.statusText() + (booking.faultReported() ? " · 已报障" : "");
+    private static String statusLabel(BookingRecord booking, LocalDateTime now) {
+        var fault = booking.faultStatusText();
+        return booking.statusText(now) + (fault.isEmpty() ? "" : " · " + fault);
     }
 
     @Override protected void setBusy(boolean value) { super.setBusy(value); updateSelection(); }

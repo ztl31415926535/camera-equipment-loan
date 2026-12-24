@@ -6,7 +6,6 @@ import cn.edu.camera.common.TimeWindow;
 import cn.edu.camera.equipment.EquipmentService;
 import cn.edu.camera.ui.UiMotion;
 import java.time.LocalDateTime;
-import javafx.animation.PauseTransition;
 import javafx.scene.Scene;
 import javafx.scene.input.KeyCode;
 import javafx.stage.Modality;
@@ -31,7 +30,8 @@ public class BookingController extends StudentPageController {
     @FXML private TextArea purpose;
     @FXML private TableView<EquipmentOption> equipmentTable;
     @FXML private TableColumn<EquipmentOption, String> brandColumn, nameColumn, categoryColumn, modelColumn;
-    @FXML private Label catalogCount, selectedName, timeSummary, purposeCount;
+    @FXML private TableColumn<EquipmentOption, Void> actionColumn;
+    @FXML private Label catalogCount, selectedName, timeSummary, purposeCount, purposeHint;
     @FXML private Button submitButton, checkButton;
     @FXML private VBox bookingForm;
     @FXML private Label formResult;
@@ -42,7 +42,6 @@ public class BookingController extends StudentPageController {
     private Runnable openAffectedBookings;
     private boolean checkingNotices;
     private StudentFeatureProvider.Feature calendar;
-    private final PauseTransition singleClick = new PauseTransition(Duration.millis(260));
     @FXML private VBox calendarSlot, rankingSlot, kitSlot;
     private List<EquipmentOption> catalog = List.of();
     private boolean filtering;
@@ -75,6 +74,26 @@ public class BookingController extends StudentPageController {
         nameColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().name()));
         categoryColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(EquipmentService.categoryLabel(c.getValue().category())));
         modelColumn.setCellValueFactory(c -> new ReadOnlyStringWrapper(c.getValue().model()));
+        actionColumn.setSortable(false);
+        actionColumn.setReorderable(false);
+        actionColumn.setCellFactory(column -> new TableCell<>() {
+            private final Button bookButton = new Button("预约");
+            private final Button detailsButton = new Button("详情");
+            private final HBox actions = new HBox(6, bookButton, detailsButton);
+            {
+                actions.setAlignment(javafx.geometry.Pos.CENTER);
+                bookButton.getStyleClass().add("student-primary");
+                bookButton.getStyleClass().add("row-action");
+                detailsButton.getStyleClass().add("row-action");
+                bookButton.setOnAction(event -> selectRowThen(getIndex(), BookingController.this::openBooking));
+                detailsButton.setOnAction(event -> selectRowThen(getIndex(), BookingController.this::showDetails));
+            }
+            @Override protected void updateItem(Void value, boolean empty) {
+                super.updateItem(value, empty);
+                boolean hasRow = !empty && getTableRow() != null && getTableRow().getItem() != null;
+                setGraphic(hasRow ? actions : null);
+            }
+        });
         equipmentTable.setPlaceholder(new Label("暂无符合条件的器材"));
         equipmentTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         equipmentTable.setOnKeyPressed(event -> {
@@ -96,21 +115,14 @@ public class BookingController extends StudentPageController {
             row.setOnMouseClicked(event -> {
                 if (event.getButton() != MouseButton.PRIMARY || row.isEmpty()) return;
                 preview.hide();
-                singleClick.stop();
-                var item = row.getItem();
                 table.getSelectionModel().select(row.getIndex());
                 if (event.getClickCount() == 2) {
                     showDetails();
-                } else {
-                    // Give the existing double-click detail action priority over booking.
-                    singleClick.setOnFinished(e -> { if (selection.get() == item) openBooking(); });
-                    singleClick.playFromStart();
                 }
             });
             return row;
         });
         equipmentTable.getSelectionModel().selectedItemProperty().addListener((o, old, item) -> {
-            singleClick.stop();
             selection.set(item);
             selectTime(null);
         });
@@ -122,7 +134,11 @@ public class BookingController extends StudentPageController {
         brand.valueProperty().addListener((o, old, value) -> { if (!filtering) { rebuildModels(null); filter(); } });
         model.valueProperty().addListener((o, old, value) -> { if (!filtering) filter(); });
         keyword.textProperty().addListener((o, old, value) -> filter());
-        purpose.textProperty().addListener((o, old, value) -> purposeCount.setText(value.codePointCount(0, value.length()) + " / 500 字"));
+        purpose.textProperty().addListener((o, old, value) -> {
+            updatePurposeFeedback(value);
+            updateActions();
+        });
+        updatePurposeFeedback(purpose.getText());
         updateActions();
         features = StudentFeatures.discover(text -> message(text, true));
         var context = context();
@@ -174,7 +190,6 @@ public class BookingController extends StudentPageController {
 
     @FXML private void showAffectedBookings() {
         if (disposed || openAffectedBookings == null) return;
-        singleClick.stop();
         openAffectedBookings.run();
     }
 
@@ -260,7 +275,6 @@ public class BookingController extends StudentPageController {
     }
 
     private void openBooking() {
-        singleClick.stop();
         if (busy || disposed || selection.get() == null || (popup != null && popup.isShowing())) return;
         if (popup == null) {
             var owner = equipmentTable.getScene().getWindow();
@@ -277,7 +291,10 @@ public class BookingController extends StudentPageController {
             popup.setScene(scene);
             popup.setMinWidth(650);
             popup.setMinHeight(540);
-            popup.setOnCloseRequest(event -> { if (busy) event.consume(); });
+            popup.setOnCloseRequest(event -> {
+                if (busy) { event.consume(); return; }
+                if (hasBookingDraft() && !confirmDiscard()) event.consume();
+            });
             popup.setOnHidden(event -> {
                 calendar.close();
                 calendar = null;
@@ -302,7 +319,7 @@ public class BookingController extends StudentPageController {
     }
 
     @FXML private void cancelBooking() {
-        if (!busy) popup.hide();
+        if (!busy && (!hasBookingDraft() || confirmDiscard())) popup.hide();
     }
 
     @Override protected void setBusy(boolean value) {
@@ -350,8 +367,8 @@ public class BookingController extends StudentPageController {
             var item = selectedEquipment();
             var time = readTime();
             execute(() -> service.hasConflict(item.id(), time), conflict -> message(conflict
-                    ? "时段已占用"
-                    : "时段可申请", conflict), "时段检查失败。");
+                    ? "该时段已有已批准或已领用记录。仍可提交待审批申请，管理员会再次核查。"
+                    : "时段可申请：暂未发现已批准或已领用记录。", false), "时段检查失败。");
         } catch (IllegalArgumentException ex) { message(ex.getMessage(), true); }
     }
 
@@ -388,13 +405,49 @@ public class BookingController extends StudentPageController {
     }
     private void updateActions() {
         boolean unavailable = selection.get() == null || window.get() == null;
-        submitButton.setDisable(unavailable);
+        submitButton.setDisable(unavailable || !hasValidPurpose());
         checkButton.setDisable(unavailable);
+    }
 
+    private void selectRowThen(int index, Runnable action) {
+        if (index < 0 || index >= equipmentTable.getItems().size()) return;
+        equipmentTable.getSelectionModel().select(index);
+        action.run();
+    }
+
+    private boolean hasValidPurpose() {
+        String text = purpose.getText();
+        if (text == null || text.isBlank()) return false;
+        String normalized = text.strip();
+        return normalized.codePointCount(0, normalized.length()) <= 500;
+    }
+
+    private void updatePurposeFeedback(String text) {
+        String normalized = text == null ? "" : text.strip();
+        int count = normalized.codePointCount(0, normalized.length());
+        purposeCount.setText(count + " / 500 字");
+        boolean tooLong = count > 500;
+        purposeHint.setText(tooLong ? "已超过 500 字，请删减后再提交。"
+                : count == 0 ? "请填写借用用途，最多 500 字。" : "将用于管理员审核。");
+        purposeHint.getStyleClass().remove("student-invalid");
+        if (tooLong) purposeHint.getStyleClass().add("student-invalid");
+    }
+
+    private boolean hasBookingDraft() {
+        String text = purpose.getText();
+        return (text != null && !text.isEmpty()) || window.get() != null;
+    }
+
+    private boolean confirmDiscard() {
+        var dialog = new Alert(Alert.AlertType.CONFIRMATION,
+                "关闭后，已填写的用途和已选时段不会保存。", ButtonType.OK, ButtonType.CANCEL);
+        dialog.initOwner(popup);
+        dialog.setTitle("器材预约");
+        dialog.setHeaderText("确认放弃本次预约？");
+        return dialog.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK;
     }
 
     @Override public void close() {
-        singleClick.stop();
         if (popup != null) popup.hide();
         super.close();
         noticeTimer.stop();

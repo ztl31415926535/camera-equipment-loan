@@ -30,9 +30,13 @@ public class ReservationCalendar extends VBox {
     private static final DateTimeFormatter DAY_FORMAT =
             DateTimeFormatter.ofPattern("MM-dd E", Locale.CHINA);
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter WINDOW_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private final GridPane grid = new GridPane();
+    private final GridPane header = new GridPane();
     private final ScrollPane scroll = new ScrollPane(grid);
+    private final Label dragHint = new Label("按住鼠标左键拖动选择连续时段，松开确认；红色时段已占用。");
+    private final Label selectionSummary = new Label("尚未选择时段");
     private final List<BusySlot> busySlots = new ArrayList<>();
     private final ObjectProperty<TimeWindow> selectedWindow = new SimpleObjectProperty<>();
     private Consumer<TimeWindow> onSelection = window -> {};
@@ -49,14 +53,30 @@ public class ReservationCalendar extends VBox {
         getStyleClass().addAll("card", "reservation-calendar");
         grid.setHgap(2);
         grid.setVgap(2);
+        header.setHgap(2);
+        header.setVgap(2);
+        header.setId("calendarHeader");
         scroll.setFitToWidth(true);
-        scroll.setPrefHeight(360);
+        scroll.setPrefHeight(420);
         VBox.setVgrow(scroll, Priority.ALWAYS);
         scroll.setId("calendarScroll");
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.setStyle("-fx-background-color: transparent;");
         scroll.setStyle("-fx-background: transparent; -fx-background-color: transparent;");
         setId("reservationCalendar");
+        dragHint.setId("calendarDragHint");
+        dragHint.getStyleClass().add("calendar-hint");
+        dragHint.setWrapText(true);
+        dragHint.setMaxWidth(Double.MAX_VALUE);
+        selectionSummary.setId("calendarSelectionSummary");
+        selectionSummary.getStyleClass().add("calendar-selection-summary");
+        selectionSummary.setWrapText(true);
+        selectionSummary.setMaxWidth(Double.MAX_VALUE);
+        header.prefWidthProperty().bind(grid.widthProperty());
+        header.minWidthProperty().bind(grid.widthProperty());
+        header.maxWidthProperty().bind(grid.widthProperty());
+        selectedWindow.addListener((o, old, value) -> updateSelectionSummary());
+        updateSelectionSummary();
         grid.setOnMousePressed(e -> {
             if (e.getButton() != javafx.scene.input.MouseButton.PRIMARY) return;
             var start = at(e.getSceneX(), e.getSceneY());
@@ -75,7 +95,7 @@ public class ReservationCalendar extends VBox {
             anchor=null; pressedStart=null; pressedEnd=null;
             selectedWindow.set(chosen); onSelection.accept(chosen); rebuild(); e.consume();
         });
-        getChildren().addAll(scroll, legend());
+        getChildren().addAll(dragHint, selectionSummary, header, scroll, legend());
         rebuild();
     }
 
@@ -129,38 +149,46 @@ public class ReservationCalendar extends VBox {
         grid.getChildren().clear();
         grid.getColumnConstraints().clear();
         grid.getRowConstraints().clear();
+        header.getChildren().clear();
+        header.getColumnConstraints().clear();
+        header.getRowConstraints().clear();
         if (days < 1) return;
 
         ColumnConstraints timeColumn = new ColumnConstraints(52);
         grid.getColumnConstraints().add(timeColumn);
+        header.getColumnConstraints().add(new ColumnConstraints(52));
         for (int day = 0; day < days; day++) {
             ColumnConstraints column = new ColumnConstraints();
             column.setHgrow(Priority.ALWAYS);
             column.setMinWidth(58);
             grid.getColumnConstraints().add(column);
+            ColumnConstraints headerColumn = new ColumnConstraints();
+            headerColumn.setHgrow(Priority.ALWAYS);
+            headerColumn.setMinWidth(58);
+            header.getColumnConstraints().add(headerColumn);
         }
-        grid.getRowConstraints().add(new RowConstraints(26));
+        header.getRowConstraints().add(new RowConstraints(26));
         for (int row = 0; row < CalendarGrid.rows(); row++) {
             grid.getRowConstraints().add(new RowConstraints(20));
         }
 
         Label corner = new Label("时间");
         corner.getStyleClass().add("calendar-header");
-        grid.add(corner, 0, 0);
+        header.add(corner, 0, 0);
         for (int day = 0; day < days; day++) {
             Label header = new Label(startDate.plusDays(day).format(DAY_FORMAT));
             header.getStyleClass().add("calendar-header");
-            grid.add(header, day + 1, 0);
+            this.header.add(header, day + 1, 0);
         }
 
         for (int row = 0; row < CalendarGrid.rows(); row++) {
             LocalDateTime rowStart = CalendarGrid.cellStart(startDate, row);
             Label time = new Label(rowStart.format(TIME_FORMAT));
             time.getStyleClass().add("calendar-time");
-            grid.add(time, 0, row + 1);
+            grid.add(time, 0, row);
             for (int day = 0; day < days; day++) {
                 LocalDate date = startDate.plusDays(day);
-                grid.add(cell(date, row), day + 1, row + 1);
+                grid.add(cell(date, row), day + 1, row);
             }
         }
     }
@@ -199,8 +227,8 @@ public class ReservationCalendar extends VBox {
             if (cell.getStyleClass().contains("busy")) continue;
             Integer column = GridPane.getColumnIndex(cell);
             Integer row = GridPane.getRowIndex(cell);
-            if (column == null || row == null || column < 1 || row < 1) continue;
-            LocalDateTime start = CalendarGrid.cellStart(startDate.plusDays(column - 1), row - 1);
+            if (column == null || row == null || column < 1 || row < 0) continue;
+            LocalDateTime start = CalendarGrid.cellStart(startDate.plusDays(column - 1), row);
             LocalDateTime end = start.plusMinutes(CalendarGrid.SLOT_MINUTES);
             cell.getStyleClass().remove("selected");
             if (validDrag && pressedStart != null && CalendarGrid.overlaps(start, end, pressedStart, pressedEnd)) {
@@ -214,6 +242,17 @@ public class ReservationCalendar extends VBox {
             if (node.getUserData() instanceof LocalDateTime time && node.contains(node.sceneToLocal(sceneX, sceneY))) return time;
         }
         return null;
+    }
+
+    private void updateSelectionSummary() {
+        TimeWindow window = selectedWindow.get();
+        if (window == null) {
+            selectionSummary.setText("尚未选择时段");
+            return;
+        }
+        long minutes = java.time.Duration.between(window.start(), window.end()).toMinutes();
+        selectionSummary.setText("已选择：" + window.start().format(WINDOW_FORMAT) + " 至 "
+                + window.end().format(WINDOW_FORMAT) + "（" + minutes + " 分钟）");
     }
 
     private void dragTo(LocalDateTime target) {
@@ -250,7 +289,8 @@ public class ReservationCalendar extends VBox {
         legend.getChildren().addAll(
                 swatch("calendar-slot", "可预约"),
                 swatch("calendar-slot busy", "已占用"),
-                swatch("calendar-slot selected", "已选择"));
+                swatch("calendar-slot selected", "已选择"),
+                swatch("calendar-slot disabled", "不可选"));
         return legend;
     }
 

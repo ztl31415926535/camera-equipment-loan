@@ -78,6 +78,9 @@ public class BookingService {
             try {
                 long studentId = repository.studentId(connection, username);
                 repository.lockAvailableEquipment(connection, equipmentId);
+                if (repository.hasOverdueLoan(connection, equipmentId)) {
+                    throw new IllegalArgumentException("该器材有逾期未还记录，暂不可预约，请等待归还后再试。");
+                }
                 if (repository.hasDuplicate(connection, studentId, equipmentId, requested)) {
                     throw new IllegalArgumentException("相同器材和时段已有申请，请在我的预约中查看。");
                 }

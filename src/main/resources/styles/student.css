@@ -53,3 +53,36 @@
     -fx-text-fill: #78531e;
 }
 #equipmentTable .table-row-cell:filled:selected:hover { -fx-background-color: #e0ebff; }
+
+/* 学生预约体验：说明、用途校验提示、行内操作与周历固定表头。 */
+.student-page .student-guide {
+    -fx-background-color: #eef4fb; -fx-background-radius: 8; -fx-padding: 10 12;
+    -fx-text-fill: #294a6c; -fx-font-size: 13px;
+}
+.student-page .label.student-invalid { -fx-text-fill: #8b3a1c; -fx-font-weight: bold; }
+.student-page .purpose-hint { -fx-font-size: 12px; }
+#equipmentTable .button.row-action { -fx-padding: 4 9; -fx-font-size: 12px; }
+.student-page .student-ranking-pane {
+    -fx-background-color: white; -fx-border-color: #dfe5ee;
+    -fx-border-radius: 10; -fx-background-radius: 10;
+}
+.student-page .student-ranking-pane > .title {
+    -fx-background-color: #f2f7fc; -fx-background-radius: 9; -fx-padding: 10 14;
+}
+.student-page .student-ranking-pane > .title > .text { -fx-fill: #27476a; -fx-font-weight: bold; }
+.student-page .student-ranking-pane > .content {
+    -fx-padding: 12 14; -fx-background-color: white; -fx-border-width: 0;
+}
+.student-page .calendar-hint {
+    -fx-font-size: 12px; -fx-text-fill: #486178; -fx-background-color: #f2f7fb;
+    -fx-background-radius: 6; -fx-padding: 7 10;
+}
+.student-page .calendar-selection-summary {
+    -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #15546a;
+    -fx-background-color: #e6f3f7; -fx-background-radius: 6; -fx-padding: 7 10;
+}
+.student-page .calendar-overdue-warning {
+    -fx-background-color: #fff0e7; -fx-text-fill: #8a3d1e; -fx-border-color: #f2c7ad;
+    -fx-border-radius: 6; -fx-background-radius: 6; -fx-padding: 9 12; -fx-font-weight: bold;
+}
+#calendarHeader { -fx-padding: 0 8 0 0; }

@@ -44,6 +44,20 @@ class DesktopFlowTest {
                 .map(DialogPane.class::cast)
                 .findFirst().orElse(null);
     }
+    private DialogPane openDialog() {
+        return javafx.stage.Window.getWindows().stream()
+                .filter(w -> w.isShowing() && w.getScene()!=null && w.getScene().getRoot() instanceof DialogPane)
+                .map(w -> (DialogPane) w.getScene().getRoot()).findFirst().orElse(null);
+    }
+    private void fireDialogButton(ButtonBar.ButtonData data) throws Exception {
+        fx(() -> {
+            var pane = openDialog();
+            assertNotNull(pane, "确认对话框未显示");
+            var type = pane.getButtonTypes().stream().filter(t -> t.getButtonData()==data).findFirst().orElseThrow();
+            ((Button) pane.lookupButton(type)).fire();
+            return null;
+        });
+    }
 
     private <T extends javafx.scene.Node> T node(String id) {
         var dialog = bookingPopup();
@@ -62,6 +76,7 @@ class DesktopFlowTest {
                 && Long.toString(data.faultTotal()).equals(((Label)node("metricFaults")).getText()));
     }
     private void openRanking() throws Exception {
+        fx(() -> { ((TitledPane) node("rankingPane")).setExpanded(true); return null; });
         waitFor(() -> node("rankingSlot").lookup(".rank-interactive") != null);
         fx(() -> {
             var row = node("rankingSlot").lookup(".rank-interactive");
@@ -78,7 +93,11 @@ class DesktopFlowTest {
             int index = last ? table.getItems().size()-1 : 0;
             var row = table.lookupAll(".table-row-cell").stream().map(n -> (TableRow<?>) n)
                     .filter(r -> !r.isEmpty() && r.getIndex() == index).findFirst().orElseThrow();
-            row.fireEvent(mouse(javafx.scene.input.MouseEvent.MOUSE_CLICKED, row.localToScene(8,8)));
+            row.applyCss(); row.layout();
+            var book = row.lookupAll(".button").stream().map(n -> (Button) n)
+                    .filter(b -> "预约".equals(b.getText())).findFirst().orElseThrow();
+            assertTrue(book.isVisible() && !book.isDisabled(), "行内预约按钮应可见且可用");
+            book.fire();
             return null;
         });
         waitFor(() -> bookingPopup()!=null && node("reservationCalendar")!=null);
@@ -203,7 +222,8 @@ class DesktopFlowTest {
             grid.getOnMousePressed().handle(mouse(javafx.scene.input.MouseEvent.MOUSE_PRESSED,a));
             grid.getOnMouseDragged().handle(mouse(javafx.scene.input.MouseEvent.MOUSE_DRAGGED,b));
             grid.getOnMouseReleased().handle(mouse(javafx.scene.input.MouseEvent.MOUSE_RELEASED,b));
-            assertFalse(node("submitButton").isDisabled());
+            boolean hasPurpose = !((TextArea) node("purpose")).getText().isBlank();
+            assertEquals(!hasPurpose, node("submitButton").isDisabled(), "提交按钮应仅在用途有效且时段已选择时启用");
             return null;
         });
     }
@@ -253,8 +273,16 @@ class DesktopFlowTest {
                 waitFor(()->((Label)node("formResult")).getText().contains("可申请"));
                 fx(()->{((TextArea)node("purpose")).setText("放弃的申请");return null;});
                 snapshot("02-calendar");
-                click("cancelBooking");
-                waitFor(()->bookingPopup()==null);
+                Platform.runLater(()->((Button)node("cancelBooking")).fire());
+                waitFor(()->openDialog()!=null);
+                assertTrue(fx(()->openDialog().getHeaderText().contains("确认放弃")));
+                fireDialogButton(ButtonBar.ButtonData.CANCEL_CLOSE);
+                waitFor(()->openDialog()==null);
+                assertTrue(fx(()->bookingPopup()!=null && "放弃的申请".equals(((TextArea)node("purpose")).getText())));
+                Platform.runLater(()->((Button)node("cancelBooking")).fire());
+                waitFor(()->openDialog()!=null);
+                fireDialogButton(ButtonBar.ButtonData.OK_DONE);
+                waitFor(()->bookingPopup()==null && openDialog()==null);
                 assertEquals(2,fx(()->((TableView<?>)node("equipmentTable")).getItems().size()));
                 openEquipment(false);
                 fx(()->{((TextArea)node("purpose")).setText("界面测试 · 学院活动拍摄");
