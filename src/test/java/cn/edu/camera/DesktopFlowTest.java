@@ -104,6 +104,19 @@ class DesktopFlowTest {
         assertTrue(fx(() -> ((TextArea)node("purpose")).getText().isEmpty() && node("submitButton").isDisabled()));
     }
     private void click(String id) throws Exception {fx(()->{((Button)node(id)).fire();return null;});}
+    /** 会打开 showAndWait 确认框的操作必须异步触发，再由测试点击确认，避免阻塞 FX 线程。 */
+    private void clickAndConfirm(String id) throws Exception {
+        Platform.runLater(() -> ((Button) node(id)).fire());
+        waitFor(() -> openDialog() != null);
+        fx(() -> {
+            var pane = openDialog();
+            assertNotNull(pane, "确认对话框未显示");
+            var type = pane.getButtonTypes().stream()
+                    .filter(t -> t.getButtonData() == ButtonBar.ButtonData.OK_DONE).findFirst().orElseThrow();
+            ((Button) pane.lookupButton(type)).fire();
+            return null;
+        });
+    }
     private void assertCheckoutActions(String... buttons) throws Exception {
         var expected = java.util.Set.of(buttons);
         fx(() -> {
@@ -300,10 +313,10 @@ class DesktopFlowTest {
                 assertCheckoutActions();
                 fx(()->{((TableView<?>)node("reservations")).getSelectionModel().selectFirst();return null;});
                 assertCheckoutLayout("默认窗口", "approveButton", "rejectButton");
-                click("approveButton");
+                clickAndConfirm("approveButton");
                 waitFor(()->!node("checkoutButton").isDisabled());
                 assertCheckoutActions("checkoutButton");
-                click("checkoutButton");
+                clickAndConfirm("checkoutButton");
                 waitFor(()->!node("returnButton").isDisabled());
                 double oldW=stage.getWidth(), oldH=stage.getHeight();
                 fx(()->{stage.setWidth(1080);stage.setHeight(740);return null;});
@@ -311,7 +324,7 @@ class DesktopFlowTest {
                 assertCheckoutLayout("最小窗口", "returnButton");
                 fx(()->{stage.setWidth(oldW);stage.setHeight(oldH);return null;});
                 waitFor(()->stage.getScene().getWidth()>1170);
-                fx(()->{((TextArea)node("note")).setText("电池、存储卡、充电器齐全");return null;});click("returnButton");
+                fx(()->{((TextArea)node("note")).setText("电池、存储卡、充电器齐全");return null;});clickAndConfirm("returnButton");
                 waitFor(()->((TableView<CheckoutReservation>)node("reservations")).getItems().getFirst().status().name().equals("RETURNED"));
                 assertCheckoutLayout("已归还");
                 snapshot("04-checkout");
@@ -331,7 +344,7 @@ class DesktopFlowTest {
                 logout();login("admin_demo","Admin@123");
                 waitFor(()->((TableView<?>)node("equipmentTable")).getItems().size()==3);
                 click("checkoutNavButton");waitFor(()->((TableView<?>)node("reservations")).getItems().size()==2);
-                fx(()->{((TableView<?>)node("reservations")).getSelectionModel().selectFirst();return null;});click("approveButton");
+                fx(()->{((TableView<?>)node("reservations")).getSelectionModel().selectFirst();return null;});clickAndConfirm("approveButton");
                 waitFor(()->!node("checkoutButton").isDisabled());click("replacementNavButton");
                 click("pickEquipmentButton");
                 waitFor(()->faultPicker() != null);
@@ -388,7 +401,9 @@ class DesktopFlowTest {
                 waitFor(()->javafx.stage.Window.getWindows().stream().anyMatch(w->w.getScene()!=null && w.getScene().getRoot() instanceof DialogPane));
                 fx(()->{var pane=(DialogPane)javafx.stage.Window.getWindows().stream().filter(w->w.getScene()!=null && w.getScene().getRoot() instanceof DialogPane).findFirst().orElseThrow().getScene().getRoot();((Button)pane.lookupButton(pane.getButtonTypes().stream().filter(t->t.getButtonData()==ButtonBar.ButtonData.OK_DONE).findFirst().orElseThrow())).fire();return null;});
                 waitFor(()->((Label)node("result")).getText().contains("已取消"));
-                assertEquals("CANCELLED",fx(()->((TableView<BookingRecord>)node("bookings")).getSelectionModel().getSelectedItem().status().name()));
+                waitFor(()->((TableView<?>)node("bookings")).getItems().size()==1);
+                assertEquals("CANCELLED",db.value("SELECT status FROM reservation WHERE status='CANCELLED'"));
+                assertNull(fx(()->((TableView<BookingRecord>)node("bookings")).getSelectionModel().getSelectedItem()));
                 db.execute("UPDATE reservation SET status='PENDING' WHERE status='CANCELLED'");
                 db.execute("UPDATE equipment SET status='MAINTENANCE' WHERE asset_code='TRI-01'");
                 click("bookingButton");
