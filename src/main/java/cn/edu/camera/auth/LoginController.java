@@ -3,6 +3,7 @@ package cn.edu.camera.auth;
 import cn.edu.camera.CameraLoanApp;
 import cn.edu.camera.common.BackgroundTasks;
 import cn.edu.camera.ui.UiMotion;
+import java.util.Objects;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 import javafx.fxml.FXML;
@@ -42,6 +43,8 @@ public class LoginController {
     private final AuthUiState state = new AuthUiState();
 
     @FXML private void initialize() {
+        loginCard.getStylesheets().add(
+                Objects.requireNonNull(getClass().getResource("/styles/login.css")).toExternalForm());
         UiMotion.playLoginIntro(loginCard);
         roleStudent.setToggleGroup(roles);
         roleAdmin.setToggleGroup(roles);

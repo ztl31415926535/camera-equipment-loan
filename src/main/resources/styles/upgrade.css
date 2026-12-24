@@ -117,24 +117,14 @@ button.primary:disabled { -fx-opacity: 0.55; }
 }
 .role-chip:selected { -fx-background-color: #176b80; -fx-text-fill: white; }
 .role-chip:selected:hover { -fx-background-color: #12576a; }
-.form-error { -fx-text-fill: #8f2d26; -fx-font-size: 12px; -fx-font-weight: bold; }
+.form-error { -fx-text-fill: #8f2d26; -fx-font-size: 12px; }
 .form-ok { -fx-text-fill: #1f6b45; -fx-font-size: 12px; }
 .form-hint { -fx-text-fill: #566b7d; -fx-font-size: 12px; }
-.login-card .text-field, .login-card .password-field { -fx-prompt-text-fill: #566b7d; }
 .link-button {
     -fx-background-color: transparent; -fx-text-fill: #176b80;
     -fx-underline: true; -fx-padding: 4 0 0 0; -fx-cursor: hand;
 }
 .login-foot { -fx-text-fill: #6b7f90; -fx-font-size: 11px; }
-
-/* Validation stays on the field it belongs to, including while the field keeps focus. */
-.login-card .text-field.field-invalid,
-.login-card .password-field.field-invalid,
-.login-card .text-field.field-invalid:focused,
-.login-card .password-field.field-invalid:focused {
-    -fx-border-color: #a8322a;
-    -fx-border-width: 1.5;
-}
 
 /* ---------- 统计页 ---------- */
 .chart-pie { -fx-clockwise: true; }
