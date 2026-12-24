@@ -850,7 +850,7 @@ public class EquipmentController {
     }
 
     /** 把数据库/校验异常翻译成用户能照着处理的提示。 */
-    private static String friendlyError(Throwable throwable) {
+    static String friendlyError(Throwable throwable) {
         Throwable root = rootCause(throwable);
         if (root instanceof IllegalArgumentException) {
             return root.getMessage();
@@ -858,7 +858,7 @@ public class EquipmentController {
         if (root instanceof SQLException sqlException) {
             return switch (sqlException.getErrorCode()) {
                 case 1062 -> "器材编号已存在，请换一个编号后重试。";
-                case 1451, 1452 -> "该器材已被预约或换机记录引用，不能删除；"
+                case 1451, 1452 -> "该器材已被预约、换机、故障或报障记录引用，不能删除；"
                         + "请改用“已退役”状态，或先处理相关记录。";
                 case 1406 -> "输入内容超过数据库字段长度，请缩短后重试。";
                 default -> messageOf(sqlException);

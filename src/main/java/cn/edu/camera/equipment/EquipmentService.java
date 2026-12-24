@@ -140,7 +140,7 @@ public final class EquipmentService {
                 id, code, equipmentName, equipmentCategory, model, equipmentStatus, note, null, brand), values, reason);
     }
 
-    /** 删除器材；已被预约或换机记录引用时由数据库拒绝，界面会给出提示。 */
+    /** 删除器材；已被预约、换机、故障或报障记录引用时由数据库拒绝，界面提示实际可处理方式。 */
     public void delete(long id) throws SQLException {
         if (id <= 0) {
             throw new IllegalArgumentException("请先选择要删除的器材。");
