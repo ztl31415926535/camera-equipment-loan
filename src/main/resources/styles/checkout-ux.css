@@ -1,0 +1,23 @@
+/* Checkout screen additions: search field, purpose detail, precise status cues. */
+.checkout-search {
+    -fx-pref-height: 32;
+}
+.detail-purpose {
+    -fx-font-weight: bold;
+}
+.pill-expired {
+    -pill-surface: #e7edf3;
+    -pill-ink: #435970;
+}
+.pill-overdue {
+    -pill-surface: #ffe0dc;
+    -pill-ink: #8f2018;
+}
+.hint-positive {
+    -fx-text-fill: #0b6b55;
+    -fx-font-weight: bold;
+}
+.hint-warning {
+    -fx-text-fill: #8a4a12;
+    -fx-font-weight: bold;
+}

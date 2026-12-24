@@ -167,6 +167,25 @@ class CheckoutIntegrationTest {
                 assertThrows(IllegalArgumentException.class,
                         () -> service.approve(expired, null));
                 assertStatus(connections, expired, "PENDING");
+                assertThrows(IllegalArgumentException.class,
+                        () -> service.reject(expired, "超时未审批"));
+                assertStatus(connections, expired, "PENDING");
+
+                long expiredApproved = insert(connections, studentId, tripod,
+                        LocalDateTime.now().minusDays(2), LocalDateTime.now().minusDays(1),
+                        "APPROVED");
+                assertThrows(IllegalArgumentException.class,
+                        () -> service.checkOut(expiredApproved));
+                assertStatus(connections, expiredApproved, "APPROVED");
+                var loadedRows = service.load();
+                var overdueRow = loadedRows.stream().filter(item -> item.id() == approvedAfterOverdue)
+                        .findFirst().orElseThrow();
+                assertEquals("student_demo", overdueRow.studentUsername());
+                assertEquals("3号模块集成测试", overdueRow.purpose());
+                assertEquals(true, overdueRow.slotConflict());
+                assertEquals(true, overdueRow.otherCheckedOut());
+                assertEquals("学生", overdueRow.studentName());
+                assertEquals("学生（账号：student_demo）", overdueRow.studentDetail());
 
                 LocalDateTime later = start.plusDays(7);
                 long first = insert(connections, studentId, cameraTwo, later,

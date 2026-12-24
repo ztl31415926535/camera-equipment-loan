@@ -45,11 +45,24 @@ public class CheckoutRepository {
     public List<CheckoutReservation> list(Connection connection) throws SQLException {
         var result = new ArrayList<CheckoutReservation>();
         try (var query = connection.prepareStatement("""
-                SELECT r.id, r.student_id, u.display_name, r.equipment_id,
+                SELECT r.id, r.student_id, u.display_name, u.username, r.equipment_id,
                        e.asset_code, e.name, e.model_code, e.status AS equipment_status,
                        r.start_at, r.end_at, r.purpose, r.status AS reservation_status,
                        r.reviewed_at, r.checked_out_at, r.returned_at,
-                       r.review_note, r.return_note
+                       r.review_note, r.return_note,
+                       EXISTS (
+                           SELECT 1 FROM reservation o
+                           WHERE o.equipment_id=r.equipment_id AND o.id<>r.id
+                             AND ((o.status IN ('APPROVED','CHECKED_OUT')
+                                   AND o.start_at<r.end_at AND o.end_at>r.start_at)
+                                  OR (o.status='CHECKED_OUT'
+                                      AND o.end_at<=CURRENT_TIMESTAMP))
+                       ) AS slot_conflict,
+                       EXISTS (
+                           SELECT 1 FROM reservation o
+                           WHERE o.equipment_id=r.equipment_id AND o.id<>r.id
+                             AND o.status='CHECKED_OUT'
+                       ) AS other_checked_out
                 FROM reservation r
                 JOIN app_user u ON u.id=r.student_id
                 JOIN equipment e ON e.id=r.equipment_id
@@ -252,7 +265,9 @@ public class CheckoutRepository {
                 localTime(rows.getTimestamp("reviewed_at")),
                 localTime(rows.getTimestamp("checked_out_at")),
                 localTime(rows.getTimestamp("returned_at")),
-                rows.getString("review_note"), rows.getString("return_note"));
+                rows.getString("review_note"), rows.getString("return_note"),
+                rows.getString("username"), rows.getBoolean("slot_conflict"),
+                rows.getBoolean("other_checked_out"));
     }
 
     private static LocalDateTime localTime(Timestamp value) {

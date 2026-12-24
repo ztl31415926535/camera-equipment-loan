@@ -4,6 +4,7 @@
 <?import javafx.scene.layout.*?>
 
 <VBox xmlns:fx="http://javafx.com/fxml/1"
+      fx:id="root"
       fx:controller="cn.edu.camera.checkout.CheckoutController"
       styleClass="page" stylesheets="@../styles/upgrade.css" spacing="12">
   <padding><Insets top="16" right="22" bottom="14" left="22"/></padding>
@@ -42,6 +43,8 @@
       <ToggleButton fx:id="filterReplacement" text="待换机"/>
       <ToggleButton fx:id="filterFinished" text="已结束"/>
     </HBox>
+    <TextField fx:id="checkoutKeywordField" promptText="搜索预约号/学生/器材/用途"
+               prefWidth="236" minWidth="170" styleClass="checkout-search"/>
     <Region HBox.hgrow="ALWAYS"/>
     <Label fx:id="countHint" text="" styleClass="hint"/>
     <Button fx:id="refreshButton" text="刷新" onAction="#refresh"/>
@@ -52,7 +55,7 @@
     <VBox spacing="8" HBox.hgrow="ALWAYS">
       <TableView fx:id="reservations" VBox.vgrow="ALWAYS" prefHeight="300">
         <placeholder>
-          <Label text="没有符合筛选条件的预约记录。" styleClass="hint"/>
+          <Label fx:id="tablePlaceholder" text="正在加载预约记录…" styleClass="hint" wrapText="true"/>
         </placeholder>
         <columns>
           <TableColumn fx:id="idColumn" text="编号" prefWidth="52" minWidth="46"/>
@@ -81,16 +84,18 @@
             <Label fx:id="detailStudent" text="—" styleClass="detail-value" wrapText="true" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
             <Label text="器材" styleClass="detail-key" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
             <Label fx:id="detailEquipment" text="—" styleClass="detail-value" wrapText="true" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
-            <Label text="时段" styleClass="detail-key" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
-            <Label fx:id="detailTime" text="—" styleClass="detail-value" wrapText="true" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
-            <Label text="状态" styleClass="detail-key" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
-            <Label fx:id="detailStatus" text="—" styleClass="detail-value" wrapText="true" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
-            <Label text="审批" styleClass="detail-key" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
-            <Label fx:id="detailReviewed" text="—" styleClass="detail-value" wrapText="true" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
-            <Label text="领用" styleClass="detail-key" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
-            <Label fx:id="detailCheckedOut" text="—" styleClass="detail-value" wrapText="true" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
-            <Label text="归还" styleClass="detail-key" GridPane.rowIndex="6" GridPane.columnIndex="0"/>
-            <Label fx:id="detailReturned" text="—" styleClass="detail-value" wrapText="true" GridPane.rowIndex="6" GridPane.columnIndex="1"/>
+            <Label text="借用用途" styleClass="detail-key" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+            <Label fx:id="detailPurpose" text="—" styleClass="detail-value detail-purpose" wrapText="true" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+            <Label text="时段" styleClass="detail-key" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+            <Label fx:id="detailTime" text="—" styleClass="detail-value" wrapText="true" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+            <Label text="状态" styleClass="detail-key" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+            <Label fx:id="detailStatus" text="—" styleClass="detail-value" wrapText="true" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+            <Label text="审批" styleClass="detail-key" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
+            <Label fx:id="detailReviewed" text="—" styleClass="detail-value" wrapText="true" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
+            <Label text="领用" styleClass="detail-key" GridPane.rowIndex="6" GridPane.columnIndex="0"/>
+            <Label fx:id="detailCheckedOut" text="—" styleClass="detail-value" wrapText="true" GridPane.rowIndex="6" GridPane.columnIndex="1"/>
+            <Label text="归还" styleClass="detail-key" GridPane.rowIndex="7" GridPane.columnIndex="0"/>
+            <Label fx:id="detailReturned" text="—" styleClass="detail-value" wrapText="true" GridPane.rowIndex="7" GridPane.columnIndex="1"/>
           </GridPane>
           <VBox spacing="3">
             <Label text="审批备注" styleClass="detail-key"/>

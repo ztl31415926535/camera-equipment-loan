@@ -54,8 +54,8 @@ public class CheckoutService {
             Locked locked = lock(connection, reservationId, ReservationStatus.PENDING,
                     "只有待审批的申请可以审批。");
             ReservationState current = locked.reservation();
-            requireAvailable(locked.equipment(), "不能批准。");
             requireNotEnded(current, "借用时段已结束。");
+            requireAvailable(locked.equipment(), "不能批准。");
             if (repository.hasConflict(connection, current.equipmentId(),
                     new TimeWindow(current.start(), current.end()), reservationId)) {
                 throw new IllegalArgumentException(
@@ -70,8 +70,9 @@ public class CheckoutService {
     public void reject(long reservationId, String note) throws SQLException {
         String reviewNote = reviewNote(note);
         inTransaction(connection -> {
-            lock(connection, reservationId, ReservationStatus.PENDING,
+            Locked locked = lock(connection, reservationId, ReservationStatus.PENDING,
                     "只有待审批的申请可以审批。");
+            requireNotEnded(locked.reservation(), "借用时段已结束。");
             repository.reject(connection, reservationId,
                     repository.adminId(connection, adminUsername), reviewNote);
             return null;
@@ -112,8 +113,8 @@ public class CheckoutService {
                             "预约 #" + row.id() + " 已被处理。");
                 }
                 EquipmentState equipment = repository.lockEquipment(connection, row.equipmentId());
-                requireAvailable(equipment, "有器材不可用，不能批准。");
                 requireNotEnded(row, "借用时段已结束。");
+                requireAvailable(equipment, "有器材不可用，不能批准。");
                 if (repository.hasConflict(connection, row.equipmentId(),
                         new TimeWindow(row.start(), row.end()), row.id())) {
                     throw new IllegalArgumentException(
@@ -151,6 +152,7 @@ public class CheckoutService {
                     throw new IllegalArgumentException(
                             "预约 #" + row.id() + " 已被处理。");
                 }
+                requireNotEnded(row, "预约 #" + row.id() + " 的借用时段已结束。");
             }
             for (ReservationState row : locked) {
                 repository.reject(connection, row.id(), adminId, reviewNote);
@@ -165,8 +167,8 @@ public class CheckoutService {
             Locked locked = lock(connection, reservationId, ReservationStatus.APPROVED,
                     "只有已批准的申请可以领用。");
             ReservationState current = locked.reservation();
-            requireAvailable(locked.equipment(), "器材不可用，不能领用。");
             requireNotEnded(current, "借用时段已结束。");
+            requireAvailable(locked.equipment(), "器材不可用，不能领用。");
             if (repository.hasConflict(connection, current.equipmentId(),
                     new TimeWindow(current.start(), current.end()), reservationId)) {
                 throw new IllegalArgumentException(

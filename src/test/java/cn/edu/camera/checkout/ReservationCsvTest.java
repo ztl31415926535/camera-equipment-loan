@@ -20,7 +20,8 @@ class ReservationCsvTest {
                 EquipmentStatus.AVAILABLE,
                 LocalDateTime.of(2026, 5, 1, 14, 0), LocalDateTime.of(2026, 5, 1, 16, 0),
                 purpose, ReservationStatus.APPROVED,
-                LocalDateTime.of(2026, 4, 30, 9, 30), null, null, reviewNote, null);
+                LocalDateTime.of(2026, 4, 30, 9, 30), null, null, reviewNote, null,
+                "student_demo", false, false);
     }
 
     @Test
@@ -54,5 +55,20 @@ class ReservationCsvTest {
         assertEquals((byte) 0xBF, bytes[2]);
         String text = new String(bytes, 3, bytes.length - 3, StandardCharsets.UTF_8);
         assertTrue(text.startsWith("预约编号"));
+    }
+
+    @Test
+    void csvContainsDerivedExpiredAndOverdueStatusWithFullPurpose() {
+        var start = LocalDateTime.now().minusDays(2);
+        var overdue = new CheckoutReservation(8, 2, "张三", 3, "CAM-01", "索尼 A7", "A7M4",
+                EquipmentStatus.AVAILABLE, start, start.plusHours(2), "拍摄,采访",
+                ReservationStatus.CHECKED_OUT, null, null, null, null, null, "zhang", false, false);
+        var expired = new CheckoutReservation(9, 2, "张三", 3, "CAM-02", "索尼 A7", "A7M4",
+                EquipmentStatus.AVAILABLE, start, start.plusHours(2), "第二用途",
+                ReservationStatus.APPROVED, null, null, null, null, null, "zhang", false, false);
+        String[] lines = ReservationCsv.toCsv(List.of(overdue, expired)).split("\r\n");
+        assertTrue(lines[1].contains("\"拍摄,采访\""));
+        assertTrue(lines[1].contains("已逾期未还,正常,是,"));
+        assertTrue(lines[2].contains("第二用途,已过期 · 未领用,正常,否,"));
     }
 }
