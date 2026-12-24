@@ -62,6 +62,8 @@
 .student-page .label.student-invalid { -fx-text-fill: #8b3a1c; -fx-font-weight: bold; }
 .student-page .purpose-hint { -fx-font-size: 12px; }
 #equipmentTable .button.row-action { -fx-padding: 4 9; -fx-font-size: 12px; }
+/* 异步详情弹窗在矮屏上使用滚动正文，不叠加额外的灰底边框。 */
+.detail-dialog-scroll, .detail-dialog-scroll > .viewport { -fx-background-color: transparent; }
 .student-page .student-ranking-pane {
     -fx-background-color: white; -fx-border-color: #dfe5ee;
     -fx-border-radius: 10; -fx-background-radius: 10;

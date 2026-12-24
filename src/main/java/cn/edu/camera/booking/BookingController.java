@@ -3,6 +3,7 @@ package cn.edu.camera.booking;
 import cn.edu.camera.booking.integration.StudentFeatureProvider;
 import cn.edu.camera.booking.integration.StudentFeatures;
 import cn.edu.camera.common.TimeWindow;
+import cn.edu.camera.equipment.DetailDialogLayout;
 import cn.edu.camera.equipment.EquipmentService;
 import cn.edu.camera.ui.UiMotion;
 import java.time.LocalDateTime;
@@ -19,6 +20,7 @@ import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 
@@ -85,6 +87,9 @@ public class BookingController extends StudentPageController {
                 bookButton.getStyleClass().add("student-primary");
                 bookButton.getStyleClass().add("row-action");
                 detailsButton.getStyleClass().add("row-action");
+                // 文字不能先于列宽被压缩成“...”；操作列至少有足够空间放下两个按钮。
+                bookButton.setMinWidth(Region.USE_PREF_SIZE);
+                detailsButton.setMinWidth(Region.USE_PREF_SIZE);
                 bookButton.setOnAction(event -> selectRowThen(getIndex(), BookingController.this::openBooking));
                 detailsButton.setOnAction(event -> selectRowThen(getIndex(), BookingController.this::showDetails));
             }
@@ -340,21 +345,32 @@ public class BookingController extends StudentPageController {
             feature = features.create(StudentFeatureProvider.Kind.DETAILS, context()).orElse(null);
             var dialog = new Dialog<Void>();
             dialog.setTitle("器材详情");
-            dialog.initOwner(popup != null && popup.isShowing() ? popup : equipmentTable.getScene().getWindow());
+            var owner = popup != null && popup.isShowing() ? popup : equipmentTable.getScene().getWindow();
+            dialog.initOwner(owner);
             dialog.setHeaderText(item.name());
-            dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
-            dialog.getDialogPane().getStylesheets().add(getClass().getResource("/styles/student.css").toExternalForm());
-            if (feature != null) dialog.getDialogPane().setContent(feature.view());
+            var dialogPane = dialog.getDialogPane();
+            dialogPane.getButtonTypes().add(ButtonType.CLOSE);
+            dialogPane.getStylesheets().add(getClass().getResource("/styles/student.css").toExternalForm());
+            javafx.scene.Node content;
+            if (feature != null) content = feature.view();
             else {
                 // Real existing fields only; category-specific parameters belong to member 1.
                 var note = new Label(item.notes() == null || item.notes().isBlank() ? "暂无补充说明。" : item.notes());
                 note.setWrapText(true);
-                var info = new VBox(12, new Label("资产编号：" + item.assetCode()),
+                content = new VBox(12, new Label("资产编号：" + item.assetCode()),
                         new Label("类别：" + EquipmentService.categoryLabel(item.category())),
                         new Label("品牌：" + item.brandLabel()), new Label("型号：" + item.model()), new Label("设备状态：正常"), note);
-                info.setPrefWidth(440);
-                dialog.getDialogPane().setContent(info);
+                ((VBox) content).setPrefWidth(440);
             }
+            dialogPane.setContent(content);
+            DetailDialogLayout.prepare(dialog, owner, 600);
+            if (content instanceof javafx.scene.Parent root) {
+                // 详情在后台读取；正文从加载占位替换成完整资料后，要再次按真实宽高调整窗口。
+                root.getChildrenUnmodifiable().addListener((javafx.collections.ListChangeListener<javafx.scene.Node>) change -> {
+                    if (dialog.isShowing()) DetailDialogLayout.fit(dialog, owner);
+                });
+            }
+            dialog.setOnShown(event -> DetailDialogLayout.fit(dialog, owner));
             dialog.showAndWait();
         } catch (RuntimeException ex) {
             ex.printStackTrace();

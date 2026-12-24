@@ -73,7 +73,7 @@ final class EquipmentDetailDialog {
 
         VBox content = new VBox(14, detailHolder, new Separator(), actions);
         dialog.getDialogPane().setContent(content);
-        dialog.getDialogPane().setPrefWidth(600);
+        DetailDialogLayout.prepare(dialog, owner, 600);
 
         AtomicReference<Task<DetailLoad>> activeTask = new AtomicReference<>();
         final Runnable[] startLoadRef = new Runnable[1];
@@ -86,6 +86,7 @@ final class EquipmentDetailDialog {
             detailHolder.getChildren().setAll(failureBox);
             edit.setDisable(true);
             delete.setDisable(true);
+            DetailDialogLayout.fit(dialog, owner);
         };
 
         Runnable startLoad = () -> {
@@ -120,6 +121,8 @@ final class EquipmentDetailDialog {
                         equipment, load.specs(), null, load.definitionsInitialized()));
                 edit.setDisable(false);
                 delete.setDisable(false);
+                // 窗口必须先按加载占位显示；替换为完整参数后重新量高，否则底部内容会被裁掉。
+                DetailDialogLayout.fit(dialog, owner);
             });
             task.setOnFailed(event -> {
                 if (activeTask.get() != task || !dialog.isShowing()) {
@@ -133,7 +136,10 @@ final class EquipmentDetailDialog {
             thread.start();
         };
         startLoadRef[0] = startLoad;
-        dialog.setOnShown(event -> startLoad.run());
+        dialog.setOnShown(event -> {
+            startLoad.run();
+            DetailDialogLayout.fit(dialog, owner);
+        });
         dialog.setOnHidden(event -> {
             Task<DetailLoad> task = activeTask.get();
             if (task != null) {

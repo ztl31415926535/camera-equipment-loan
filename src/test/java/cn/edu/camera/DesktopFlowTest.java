@@ -166,6 +166,123 @@ class DesktopFlowTest {
             return null;
         });
     }
+    /** 默认窗口刚打开列表时就要完整显示“预约/详情”，不能等用户手动拉伸后才正常。 */
+    private void assertEquipmentActionButtons(String label) throws Exception {
+        fx(() -> {
+            var root = stage.getScene().getRoot(); root.applyCss(); root.layout();
+            var table = (TableView<?>) node("equipmentTable"); table.applyCss(); table.layout();
+            int checked = 0;
+            for (javafx.scene.Node n : table.lookupAll(".table-row-cell")) {
+                if (!(n instanceof TableRow<?> row) || row.isEmpty()) continue;
+                row.applyCss(); row.layout();
+                for (javafx.scene.Node bn : row.lookupAll(".button")) {
+                    if (bn instanceof Button b && ("预约".equals(b.getText()) || "详情".equals(b.getText()))) {
+                        assertTrue(b.isVisible(), label + " 行内按钮不可见：" + b.getText());
+                        assertTrue(b.getWidth() + 0.5 >= b.prefWidth(-1), label + " 行内按钮文字被压缩：" + b.getText()
+                                + " 实际宽度=" + b.getWidth() + "，所需宽度=" + b.prefWidth(-1));
+                        checked++;
+                    }
+                }
+            }
+            assertTrue(checked >= 4, label + " 未检查到可见的预约/详情按钮");
+            return null;
+        });
+    }
+
+    private void assertDetailDialogFits(String label) throws Exception {
+        fx(() -> {
+            var pane = openDialog();
+            assertNotNull(pane, label + "详情弹窗未显示");
+            pane.applyCss(); pane.layout();
+            var window = pane.getScene().getWindow();
+            assertTrue(pane.getWidth() >= 560, label + "详情弹窗被压窄：" + pane.getWidth());
+            assertTrue(window.getHeight() + 1 >= pane.getHeight(), label + "详情弹窗高度小于正文所需高度："
+                    + window.getHeight() + " / " + pane.getHeight());
+            int checked = 0;
+            for (javafx.scene.Node n : pane.lookupAll(".label")) {
+                if (n instanceof Label l && l.isVisible() && l.getText() != null && !l.getText().isBlank()) {
+                    if (l.isWrapText()) {
+                        // 换行说明（例如参数读取失败提示）的剩余宽度应容纳全部多行高度，不能按单行 preferredWidth 判断。
+                        assertTrue(l.getHeight() + 1 >= l.prefHeight(l.getWidth()), label + "详情换行说明高度不足：" + l.getText());
+                    } else {
+                        assertTrue(l.getWidth() + 0.5 >= l.prefWidth(-1), label + "详情标签被截断：" + l.getText()
+                                + " 实际宽度=" + l.getWidth() + "，所需宽度=" + l.prefWidth(-1));
+                    }
+                    checked++;
+                }
+            }
+            assertTrue(checked >= 8, label + "详情加载后的字段不足");
+            return null;
+        });
+    }
+
+    private void awaitDetailLoaded() throws Exception {
+        waitFor(() -> {
+            var pane = openDialog();
+            if (pane == null) return false;
+            boolean hasBasicField = false, loading = false;
+            for (javafx.scene.Node n : pane.lookupAll(".label")) {
+                if (n instanceof Label l && l.isVisible() && l.getText() != null) {
+                    if ("资产编号".equals(l.getText())) hasBasicField = true;
+                    if (l.getText().startsWith("正在读取")) loading = true;
+                }
+            }
+            return hasBasicField && !loading;
+        });
+    }
+
+    private void closeDetailDialog() throws Exception {
+        fx(() -> {
+            var pane = openDialog();
+            assertNotNull(pane, "详情弹窗已提前关闭");
+            var close = pane.getButtonTypes().stream()
+                    .filter(t -> t.getButtonData() == ButtonBar.ButtonData.CANCEL_CLOSE).findFirst().orElseThrow();
+            ((Button) pane.lookupButton(close)).fire();
+            return null;
+        });
+        waitFor(() -> openDialog() == null);
+    }
+
+    private void verifyStudentDetails() throws Exception {
+        Button details = fx(() -> {
+            var root = stage.getScene().getRoot(); root.applyCss(); root.layout();
+            var table = (TableView<?>) node("equipmentTable"); table.applyCss(); table.layout();
+            for (javafx.scene.Node n : table.lookupAll(".table-row-cell")) {
+                if (!(n instanceof TableRow<?> row) || row.isEmpty()) continue;
+                row.applyCss(); row.layout();
+                var button = row.lookupAll(".button").stream().filter(b -> b instanceof Button btn && "详情".equals(btn.getText()))
+                        .map(Button.class::cast).findFirst().orElse(null);
+                if (button != null) return button;
+            }
+            throw new AssertionError("没有找到学生端行内详情按钮");
+        });
+        Platform.runLater(details::fire);
+        awaitDetailLoaded();
+        assertDetailDialogFits("学生端");
+        closeDetailDialog();
+    }
+
+    private void verifyAdminDetails() throws Exception {
+        var row = fx(() -> {
+            var root = stage.getScene().getRoot(); root.applyCss(); root.layout();
+            var table = (TableView<?>) node("equipmentTable"); table.applyCss(); table.layout();
+            for (javafx.scene.Node n : table.lookupAll(".table-row-cell")) {
+                if (n instanceof TableRow<?> r && !r.isEmpty()) {
+                    r.applyCss(); r.layout();
+                    table.getSelectionModel().select(r.getIndex());
+                    return r;
+                }
+            }
+            throw new AssertionError("没有找到管理员端器材行");
+        });
+        Platform.runLater(() -> row.getOnMouseClicked().handle(new javafx.scene.input.MouseEvent(
+                javafx.scene.input.MouseEvent.MOUSE_CLICKED, 5, 5, 5, 5,
+                javafx.scene.input.MouseButton.PRIMARY, 2, false, false, false, false, true,
+                false, false, true, false, false, null)));
+        awaitDetailLoaded();
+        assertDetailDialogFits("管理员端");
+        closeDetailDialog();
+    }
     private void verifyControllerExportsMatchFilter() throws Exception {
         Object[] loaded=new Object[2];
         fx(()->{
@@ -270,6 +387,7 @@ class DesktopFlowTest {
                 waitFor(()->!((TableView<?>)node("equipmentTable")).getItems().isEmpty());
                 assertFalse(fx(()->node("equipmentButton").isVisible()));
                 assertTrue(fx(()->node("rankingSlot").isManaged()));
+                assertEquipmentActionButtons("默认窗口刚打开列表");
                 fx(()->{((ComboBox<String>)node("category")).setValue("TRIPOD");return null;});
                 assertEquals(1,fx(()->((TableView<?>)node("equipmentTable")).getItems().size()));
                 fx(()->{((ComboBox<String>)node("category")).setValue("CAMERA");((ComboBox<String>)node("model")).setValue("CAMERA");return null;});
@@ -280,6 +398,7 @@ class DesktopFlowTest {
                 assertFalse(fx(()->node("equipmentTable").lookupAll(".scroll-bar").stream()
                         .anyMatch(n -> n.isVisible() && ((ScrollBar)n).getOrientation()==javafx.geometry.Orientation.HORIZONTAL)));
                 fx(()->{((TextField)node("keyword")).clear();return null;});
+                verifyStudentDetails();
                 openEquipment(false);
                 choosePeriod();
                 click("checkButton");
@@ -303,6 +422,7 @@ class DesktopFlowTest {
                 waitFor(()->bookingPopup()==null && ((Label)node("result")).getText().contains("已提交"));assertNull(fx(()->node("purpose")));assertNull(fx(()->((TableView<?>)node("equipmentTable")).getSelectionModel().getSelectedItem()));snapshot("02-booking"); click("myBookingsButton"); waitFor(()->((TableView<?>)node("bookings")).getItems().size()==1);
                 logout();login("admin_demo","Admin@123");
                 waitFor(()->((TableView<?>)node("equipmentTable")).getItems().size()==3);
+                verifyAdminDetails();
                 snapshot("03-equipment");
                 click("statisticsButton");
                 waitFor(()->!node("refreshButton").isDisabled()

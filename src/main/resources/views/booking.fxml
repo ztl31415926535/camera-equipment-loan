@@ -52,7 +52,7 @@
             <TableColumn fx:id="categoryColumn" text="类别" prefWidth="125"/>
             <TableColumn fx:id="brandColumn" text="品牌" prefWidth="155"/>
             <TableColumn fx:id="modelColumn" text="型号" prefWidth="360"/>
-            <TableColumn fx:id="actionColumn" text="操作" prefWidth="122" minWidth="112" maxWidth="130" sortable="false"/>
+            <TableColumn fx:id="actionColumn" text="操作" prefWidth="130" minWidth="126" maxWidth="136" sortable="false"/>
           </columns>
         </TableView>
         <Label fx:id="catalogCount" styleClass="student-muted"/>
