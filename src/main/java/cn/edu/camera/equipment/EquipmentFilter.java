@@ -40,7 +40,7 @@ public final class EquipmentFilter {
                 .filter(item -> brand == null || Objects.equals(brand, EquipmentService.brandLabel(item.brand())))
                 .filter(item -> model == null || Objects.equals(model, item.modelCode()))
                 .filter(item -> matchesSpecs(values.get(item.id()), selectedSpecs))
-                .filter(item -> normalizedKeyword.isEmpty() || searchText(item).contains(normalizedKeyword))
+                .filter(item -> normalizedKeyword.isEmpty() || searchText(item, values.get(item.id())).contains(normalizedKeyword))
                 .toList();
     }
 
@@ -121,9 +121,26 @@ public final class EquipmentFilter {
                 .toList();
     }
 
-    private static String searchText(Equipment item) {
-        return (item.assetCode() + " " + item.name() + " " + EquipmentService.brandLabel(item.brand())
-                + " " + EquipmentService.categoryLabel(item.category()) + " " + item.modelCode()
-                + " " + item.notes()).toLowerCase(Locale.ROOT);
+    /**
+     * 关键字检索覆盖基础字段、状态中文标签和该器材已登记的技术参数值。
+     * 状态筛选下拉与关键字使用同一套中文标签，所以输入“维修中”也能找到维修中的器材。
+     */
+    private static String searchText(Equipment item, Map<String, String> specs) {
+        StringBuilder text = new StringBuilder()
+                .append(item.assetCode()).append(' ')
+                .append(item.name()).append(' ')
+                .append(EquipmentService.brandLabel(item.brand())).append(' ')
+                .append(EquipmentService.categoryLabel(item.category())).append(' ')
+                .append(item.modelCode()).append(' ')
+                .append(EquipmentService.statusLabel(item.status())).append(' ')
+                .append(item.notes());
+        if (specs != null) {
+            for (String value : specs.values()) {
+                if (value != null && !value.isBlank()) {
+                    text.append(' ').append(value);
+                }
+            }
+        }
+        return text.toString().toLowerCase(Locale.ROOT);
     }
 }

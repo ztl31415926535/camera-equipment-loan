@@ -1,0 +1,16 @@
+/* 器材管理模块局部样式：只由 equipment 包内对话框加载，不影响其它页面。 */
+.equipment-ux-dialog {
+    -fx-background-color: #ffffff;
+}
+.equipment-ux-dialog .scroll-pane,
+.equipment-ux-dialog .scroll-pane > .viewport {
+    -fx-background-color: transparent;
+}
+.equipment-ux-dialog .button {
+    -fx-cursor: hand;
+}
+.equipment-ux-dialog .text-field,
+.equipment-ux-dialog .text-area,
+.equipment-ux-dialog .combo-box {
+    -fx-font-size: 13px;
+}

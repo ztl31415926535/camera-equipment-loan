@@ -1,6 +1,10 @@
 package cn.edu.camera.equipment;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.Charset;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -81,11 +85,10 @@ public final class EquipmentCsv {
         Files.writeString(file, BOM + out, StandardCharsets.UTF_8);
     }
 
+    private static final Charset GB18030 = Charset.forName("GB18030");
+
     public static CsvFile read(Path file) throws IOException {
-        String text = Files.readString(file, StandardCharsets.UTF_8);
-        if (text.startsWith(BOM)) {
-            text = text.substring(1);
-        }
+        String text = decode(Files.readAllBytes(file));
         List<List<String>> rows = parse(text);
         if (rows.isEmpty()) {
             throw new IllegalArgumentException("CSV 文件是空的，请先按模板填写表头和数据。");
@@ -112,6 +115,48 @@ public final class EquipmentCsv {
             data.add(new Row(index + 1, values));
         }
         return new CsvFile(header, data);
+    }
+
+    /**
+     * 解码导入文件：带 BOM 的按 UTF-8 处理；无 BOM 时先严格尝试 UTF-8，失败后再按
+     * GB18030（GBK 的超集，兼容常见中文 Windows Excel）严格解码。
+     * 解码失败只给出可理解的中文说明，不把底层英文异常直接抛给用户。
+     */
+    static String decode(byte[] bytes) {
+        if (bytes.length >= 2) {
+            int first = bytes[0] & 0xFF;
+            int second = bytes[1] & 0xFF;
+            if ((first == 0xFF && second == 0xFE) || (first == 0xFE && second == 0xFF)) {
+                throw new IllegalArgumentException("CSV 文件是 UTF-16 编码，暂不支持。请用 Excel 或记事本另存为“CSV UTF-8（逗号分隔）”后重试。");
+            }
+        }
+        boolean hasUtf8Bom = bytes.length >= 3
+                && (bytes[0] & 0xFF) == 0xEF && (bytes[1] & 0xFF) == 0xBB && (bytes[2] & 0xFF) == 0xBF;
+        if (hasUtf8Bom) {
+            try {
+                return decodeStrict(bytes, 3, StandardCharsets.UTF_8);
+            } catch (CharacterCodingException e) {
+                throw new IllegalArgumentException("CSV 文件带有 UTF-8 BOM，但内容不是有效的 UTF-8。请用 Excel 重新另存为“CSV UTF-8（逗号分隔）”后重试。");
+            }
+        }
+        try {
+            return decodeStrict(bytes, 0, StandardCharsets.UTF_8);
+        } catch (CharacterCodingException utf8Failure) {
+            try {
+                return decodeStrict(bytes, 0, GB18030);
+            } catch (CharacterCodingException gbFailure) {
+                throw new IllegalArgumentException("CSV 文件编码无法识别：内容既不是有效的 UTF-8，也不是有效的 GBK/GB18030。"
+                        + "请用 Excel 或记事本另存为“CSV UTF-8（逗号分隔）”后重试。");
+            }
+        }
+    }
+
+    private static String decodeStrict(byte[] bytes, int offset, Charset charset) throws CharacterCodingException {
+        return charset.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(bytes, offset, bytes.length - offset))
+                .toString();
     }
 
     /** RFC 4180 解析：支持引号、逗号、换行和双引号转义。 */

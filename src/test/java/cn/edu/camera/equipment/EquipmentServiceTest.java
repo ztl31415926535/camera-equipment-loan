@@ -104,6 +104,35 @@ class EquipmentServiceTest {
     }
 
     @Test
+    void createRejectsMaintenanceBeforeTouchingDatabase() {
+        EquipmentService service = new EquipmentService();
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> service.create("CAM-MAINT", "相机", "CAMERA", "DEMO",
+                        EquipmentStatus.MAINTENANCE, ""));
+        assertTrue(error.getMessage().contains("新增器材不能直接设为"));
+    }
+
+    @Test
+    void faultReasonLengthIsCheckedBeforeTouchingDatabase() {
+        EquipmentService service = new EquipmentService();
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> service.updateWithSpecsAndFault(1L, "CAM-01", "相机", "CAMERA", "DEMO",
+                        EquipmentStatus.MAINTENANCE, "备注", null,
+                        "故".repeat(EquipmentService.MAX_FAULT_REASON_LENGTH + 1)));
+        assertTrue(error.getMessage().contains("故障原因"));
+    }
+
+    @Test
+    void csvStatusParserRejectsDirectMaintenanceEntries() {
+        IllegalArgumentException english = assertThrows(IllegalArgumentException.class,
+                () -> EquipmentService.parseStatus("MAINTENANCE"));
+        assertTrue(english.getMessage().contains("CSV 导入不能直接设为"));
+        assertThrows(IllegalArgumentException.class, () -> EquipmentService.parseStatus("维修中"));
+        assertEquals(EquipmentStatus.AVAILABLE, EquipmentService.parseStatus(""));
+        assertEquals(EquipmentStatus.RETIRED, EquipmentService.parseStatus("已退役"));
+    }
+
+    @Test
     void knownCategoryCodesCoverTheDemoData() {
         assertTrue(EquipmentService.categoryCodes().containsAll(
                 List.of("CAMERA", "LENS", "TRIPOD", "LIGHT", "AUDIO", "ACCESSORY")));

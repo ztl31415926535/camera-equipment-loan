@@ -3,6 +3,7 @@ package cn.edu.camera.equipment;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import cn.edu.camera.model.EquipmentStatus;
@@ -71,5 +72,47 @@ class EquipmentDatabaseTest {
         }
 
         assertTrue(service.loadEquipment(code, null).isEmpty());
+    }
+
+    @Test
+    void maintenanceRequiresFaultReasonAndCanBeEditedAndRecovered() throws Exception {
+        String code = "FAULT-" + System.nanoTime();
+        long id = service.create(code, "故障流程测试机", "CAMERA", "FAULT-MODEL",
+                EquipmentStatus.AVAILABLE, "原始备注");
+        try {
+            IllegalArgumentException missing = assertThrows(IllegalArgumentException.class,
+                    () -> service.updateWithSpecsAndFault(id, code, "故障流程测试机", "CAMERA", "FAULT-MODEL",
+                            EquipmentStatus.MAINTENANCE, "普通备注", null, "   "));
+            assertTrue(missing.getMessage().contains("故障原因"));
+            Equipment unchanged = service.loadEquipment(code, null).get(0);
+            assertEquals(EquipmentStatus.AVAILABLE, unchanged.status());
+            assertEquals("原始备注", unchanged.notes());
+
+            service.updateWithSpecsAndFault(id, code, "故障流程测试机", "CAMERA", "FAULT-MODEL",
+                    EquipmentStatus.MAINTENANCE, "送修备注", null, "镜头无法对焦");
+            Equipment inMaintenance = service.loadEquipment(code, null).get(0);
+            assertEquals(EquipmentStatus.MAINTENANCE, inMaintenance.status());
+            assertEquals("送修备注", inMaintenance.notes());
+            assertEquals("镜头无法对焦", db.value(
+                    "SELECT reason FROM fault_report WHERE equipment_id=" + id));
+
+            service.updateWithSpecsAndFault(id, code, "故障流程测试机", "CAMERA", "FAULT-MODEL",
+                    EquipmentStatus.MAINTENANCE, "继续观察", null, "");
+            assertEquals("继续观察", service.loadEquipment(code, null).get(0).notes());
+
+            service.updateWithSpecsAndFault(id, code, "故障流程测试机", "CAMERA", "FAULT-MODEL",
+                    EquipmentStatus.AVAILABLE, "修复完成", null, "");
+            assertEquals(EquipmentStatus.AVAILABLE, service.loadEquipment(code, null).get(0).status());
+
+            service.update(id, code, "故障流程测试机", "CAMERA", "FAULT-MODEL",
+                    EquipmentStatus.RETIRED, "测试结束退役");
+            IllegalArgumentException fromRetired = assertThrows(IllegalArgumentException.class,
+                    () -> service.updateWithSpecsAndFault(id, code, "故障流程测试机", "CAMERA", "FAULT-MODEL",
+                            EquipmentStatus.MAINTENANCE, "", null, "再次故障"));
+            assertTrue(fromRetired.getMessage().contains("已退役"));
+        } finally {
+            db.execute("DELETE FROM fault_report WHERE equipment_id=" + id);
+            service.delete(id);
+        }
     }
 }

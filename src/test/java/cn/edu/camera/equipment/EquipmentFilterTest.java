@@ -73,6 +73,31 @@ class EquipmentFilterTest {
         assertEquals(List.of("24", "105"), EquipmentFilter.specValues(items, null, "focal_min", specs));
     }
 
+    @Test
+    void filtersByStatusAndCombinesWithOtherFilters() {
+        assertEquals(List.of("CAM-102"), codes(EquipmentFilter.apply(
+                items, null, EquipmentStatus.MAINTENANCE, null, null, null)));
+        assertEquals(List.of("LENS-201"), codes(EquipmentFilter.apply(
+                items, null, EquipmentStatus.AVAILABLE, "LENS", "Sony", "24-70GM")));
+        assertEquals(List.of(), codes(EquipmentFilter.apply(
+                items, null, EquipmentStatus.AVAILABLE, "CAMERA", "Canon", null)));
+        assertEquals(List.of("CAM-101"), codes(EquipmentFilter.apply(
+                items, null, EquipmentStatus.AVAILABLE, "CAMERA", "Sony", null)));
+    }
+
+    @Test
+    void keywordMatchesStatusLabelAndSpecificationValue() {
+        assertEquals(List.of("CAM-102"), codes(EquipmentFilter.apply(
+                items, "维修中", null, null, null, null)));
+        Map<Long, Map<String, String>> specs = Map.of(1L, Map.of("sensor", "全画幅"));
+        assertEquals(List.of("CAM-101"), codes(EquipmentFilter.apply(
+                items, "全画幅", null, null, null, null, specs, Map.of())));
+    }
+
+    private static List<String> codes(List<Equipment> result) {
+        return result.stream().map(Equipment::assetCode).toList();
+    }
+
     private static Equipment equipment(long id, String code, String name, String category,
                                        String model, EquipmentStatus status, String notes, String brand) {
         return new Equipment(id, code, name, category, model, status, notes, null, brand);

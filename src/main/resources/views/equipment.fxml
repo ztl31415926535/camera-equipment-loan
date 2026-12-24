@@ -25,6 +25,7 @@
       <ComboBox fx:id="categoryFilter" prefWidth="145"/>
       <ComboBox fx:id="brandFilter" prefWidth="150"/>
       <ComboBox fx:id="modelFilter" prefWidth="200"/>
+      <ComboBox fx:id="statusFilter" prefWidth="125"/>
       <TextField fx:id="keywordField" promptText="搜索器材" onAction="#reload" HBox.hgrow="ALWAYS"/>
       <Button text="重置" onAction="#resetFilters" styleClass="ghost"/>
       <Button fx:id="refreshButton" text="刷新" onAction="#reload" styleClass="ghost"/>
@@ -99,6 +100,8 @@
       </HBox>
       <HBox alignment="CENTER_RIGHT" spacing="9" GridPane.columnIndex="1">
         <Button fx:id="importButton" text="导入 CSV" onAction="#importCsv" styleClass="ghost"/>
+        <Button fx:id="importSkippedButton" text="查看跳过明细" onAction="#showImportSkipped" styleClass="ghost"
+                visible="false" managed="false"/>
         <Button fx:id="exportButton" text="导出 CSV" onAction="#exportCsv" styleClass="ghost"/>
         <Button fx:id="templateButton" text="下载模板" onAction="#downloadTemplate" styleClass="ghost">
           <tooltip>

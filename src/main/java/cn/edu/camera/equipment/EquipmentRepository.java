@@ -122,6 +122,9 @@ public final class EquipmentRepository {
     }
 
     private static long insert(Connection connection, Equipment equipment) throws SQLException {
+        if (equipment.status() == EquipmentStatus.MAINTENANCE) {
+            throw new IllegalArgumentException("新增器材不能直接设为“维修中”。请先以“正常”状态新增，再编辑该器材并填写故障原因送修。");
+        }
         try (PreparedStatement statement = connection.prepareStatement(
                 INSERT_SQL, Statement.RETURN_GENERATED_KEYS)) {
             bindEditableFields(statement, equipment);
@@ -140,8 +143,19 @@ public final class EquipmentRepository {
         updateWithSpecs(equipment, null);
     }
 
-    /** 修改器材；specs 为 null 时保留现有参数，非 null 时整体替换。 */
+    /**
+     * 兼容旧调用：旧版本以备注作为故障原因；转为维修中时沿用，界面走显式传入原因的重载。
+     * specs 为 null 时保留现有参数，非 null 时整体替换。
+     */
     public void updateWithSpecs(Equipment equipment, Map<String, String> specs) throws SQLException {
+        updateWithSpecs(equipment, specs, equipment.notes());
+    }
+
+    /**
+     * 修改器材；转为维修中时必须在同一事务里登记故障记录并处理受影响的预约。
+     * faultReason 只在状态从非维修中变为维修中时使用。
+     */
+    public void updateWithSpecs(Equipment equipment, Map<String, String> specs, String faultReason) throws SQLException {
         try(Connection c=open()) {
             c.setAutoCommit(false);
             try {
@@ -156,9 +170,14 @@ public final class EquipmentRepository {
                         }
                     }
                     if(equipment.status()==EquipmentStatus.MAINTENANCE) {
-                        if(equipment.notes().isBlank()) throw new IllegalArgumentException("请在备注中填写故障原因。");
+                        if(previous.status()==EquipmentStatus.RETIRED) {
+                            throw new IllegalArgumentException("已退役的器材不能直接转为“维修中”，请先恢复为“正常”并确认无未完成借用。");
+                        }
+                        String reason=faultReason==null?"":faultReason.trim();
+                        if(reason.isEmpty()) throw new IllegalArgumentException("转为“维修中”必须填写具体的故障原因。");
+                        if(reason.length()>1000) throw new IllegalArgumentException("故障原因不能超过 1000 个字符。");
                         long operator=cn.edu.camera.auth.AuthService.requireRole(c,actor(),"ADMIN");
-                        faults.reportFaultLocked(c,equipment.id(),operator,equipment.notes());
+                        faults.reportFaultLocked(c,equipment.id(),operator,reason);
                     }
                 }
                 try(var q=c.prepareStatement(UPDATE_SQL)) {

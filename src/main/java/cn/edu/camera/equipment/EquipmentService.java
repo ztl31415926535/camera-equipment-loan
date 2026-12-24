@@ -27,6 +27,7 @@ public final class EquipmentService {
     static final int MAX_CATEGORY_LENGTH = 32;
     static final int MAX_MODEL_CODE_LENGTH = 64;
     static final int MAX_NOTES_LENGTH = 1000;
+    static final int MAX_FAULT_REASON_LENGTH = 1000;
     static final int MAX_SPEC_VALUE_LENGTH = 128;
 
     private static final DateTimeFormatter CREATED_AT_FORMAT =
@@ -88,6 +89,9 @@ public final class EquipmentService {
         String model = requireText(modelCode, "型号", MAX_MODEL_CODE_LENGTH);
         String note = optionalText(notes, "备注", MAX_NOTES_LENGTH);
         EquipmentStatus equipmentStatus = requireStatus(status);
+        if (equipmentStatus == EquipmentStatus.MAINTENANCE) {
+            throw new IllegalArgumentException("新增器材不能直接设为“维修中”。请先以“正常”状态新增，再编辑该器材并填写故障原因送修。");
+        }
         String brand = optionalText(brands.length == 0 ? "" : brands[0], "品牌", 64);
         Map<String, String> values = normalizeSpecs(equipmentCategory, specs);
 
@@ -101,10 +105,24 @@ public final class EquipmentService {
         updateWithSpecs(id, assetCode, name, category, modelCode, status, notes, null, brands);
     }
 
-    /** 修改器材；specs 为 null 时保留原参数，非 null 时整体替换。 */
+    /**
+     * 修改器材；specs 为 null 时保留原参数，非 null 时整体替换。
+     * 兼容旧调用：旧版本把备注当作故障原因，转为维修中时沿用这一约定；
+     * 编辑器已改用独立的故障原因输入并调用 {@link #updateWithSpecsAndFault}。
+     */
     public void updateWithSpecs(long id, String assetCode, String name, String category, String modelCode,
                                 EquipmentStatus status, String notes, Map<String, String> specs,
                                 String... brands) throws SQLException {
+        updateWithSpecsAndFault(id, assetCode, name, category, modelCode, status, notes, specs, notes, brands);
+    }
+
+    /**
+     * 修改器材并显式传入故障原因。只有从非维修中状态转为维修中时才需要原因，
+     * 由仓储在同一事务里登记 fault_report 并处理受影响的预约。
+     */
+    public void updateWithSpecsAndFault(long id, String assetCode, String name, String category, String modelCode,
+                                        EquipmentStatus status, String notes, Map<String, String> specs,
+                                        String faultReason, String... brands) throws SQLException {
         if (id <= 0) {
             throw new IllegalArgumentException("请先选择要修改的器材。");
         }
@@ -116,9 +134,10 @@ public final class EquipmentService {
         EquipmentStatus equipmentStatus = requireStatus(status);
         String brand = brands.length == 0 ? null : optionalText(brands[0], "品牌", 64);
         Map<String, String> values = specs == null ? null : normalizeSpecs(equipmentCategory, specs);
+        String reason = optionalText(faultReason, "故障原因", MAX_FAULT_REASON_LENGTH);
 
         repository.updateWithSpecs(new Equipment(
-                id, code, equipmentName, equipmentCategory, model, equipmentStatus, note, null, brand), values);
+                id, code, equipmentName, equipmentCategory, model, equipmentStatus, note, null, brand), values, reason);
     }
 
     /** 删除器材；已被预约或换机记录引用时由数据库拒绝，界面会给出提示。 */
@@ -170,6 +189,9 @@ public final class EquipmentService {
                 String brand = optionalText(row.get("brand"), "品牌", 64);
                 String notes = optionalText(row.get("notes"), "备注", MAX_NOTES_LENGTH);
                 EquipmentStatus status = parseStatus(row.get("status"));
+                if (status == EquipmentStatus.MAINTENANCE) {
+                    throw new IllegalArgumentException("CSV 导入不能直接设为“维修中”。请先导入为“正常”，再在编辑中填写故障原因送修。");
+                }
                 accepted.add(new Equipment(0L, code, name, category, model, status, notes, null, brand));
                 specsByCode.put(code, validateSpecs(category, row.values(), definitions));
             } catch (IllegalArgumentException exception) {
@@ -222,10 +244,11 @@ public final class EquipmentService {
         }
         return switch (text.toUpperCase(Locale.ROOT)) {
             case "AVAILABLE", "正常" -> EquipmentStatus.AVAILABLE;
-            case "MAINTENANCE", "维修中" -> EquipmentStatus.MAINTENANCE;
+            case "MAINTENANCE", "维修中" -> throw new IllegalArgumentException(
+                    "CSV 导入不能直接设为“维修中”。请先导入为“正常”，再在编辑中填写故障原因送修。");
             case "RETIRED", "已退役" -> EquipmentStatus.RETIRED;
             default -> throw new IllegalArgumentException(
-                    "无法识别状态“" + text + "”，请填写 AVAILABLE/MAINTENANCE/RETIRED 或 正常/维修中/已退役。");
+                    "无法识别状态“" + text + "”，请填写 AVAILABLE/RETIRED 或 正常/已退役。");
         };
     }
 

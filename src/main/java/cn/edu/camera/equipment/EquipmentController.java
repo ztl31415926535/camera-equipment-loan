@@ -1,5 +1,6 @@
 package cn.edu.camera.equipment;
 
+import cn.edu.camera.model.EquipmentStatus;
 import java.io.File;
 import java.sql.SQLException;
 import java.time.LocalDate;
@@ -14,12 +15,15 @@ import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.concurrent.Task;
 import javafx.fxml.FXML;
+import javafx.geometry.Insets;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
@@ -54,11 +58,13 @@ public class EquipmentController {
     @FXML private ComboBox<String> categoryFilter;
     @FXML private ComboBox<String> brandFilter;
     @FXML private ComboBox<String> modelFilter;
+    @FXML private ComboBox<EquipmentStatus> statusFilter;
     @FXML private Button addButton;
     @FXML private Button refreshButton;
     @FXML private Button importButton;
     @FXML private Button exportButton;
     @FXML private Button templateButton;
+    @FXML private Button importSkippedButton;
     @FXML private Button prevPageButton;
     @FXML private Button nextPageButton;
     @FXML private TextField pageField;
@@ -81,6 +87,8 @@ public class EquipmentController {
     private boolean loading;
     private boolean filtering;
     private boolean rebuildingSpecFilters;
+    private List<String> lastImportSkipped = List.of();
+    private List<String> pendingImportSkipped = List.of();
 
     @FXML
     private void initialize() {
@@ -125,6 +133,20 @@ public class EquipmentController {
 
     /** 与器材预约页一致的类别/品牌/型号联动，筛选在已加载数据上完成，不再查库。 */
     private void configureCatalogFilters() {
+        statusFilter.getItems().setAll(EquipmentStatus.values());
+        statusFilter.getItems().addFirst(null);
+        statusFilter.setConverter(new javafx.util.StringConverter<>() {
+            @Override
+            public String toString(EquipmentStatus status) {
+                return status == null ? "全部状态" : EquipmentService.statusLabel(status);
+            }
+
+            @Override
+            public EquipmentStatus fromString(String text) {
+                return null;
+            }
+        });
+        statusFilter.valueProperty().addListener((observable, oldValue, newValue) -> filter());
         categoryFilter.setConverter(new javafx.util.StringConverter<>() {
             @Override
             public String toString(String code) {
@@ -232,7 +254,7 @@ public class EquipmentController {
             applyFilters(false);
             selectEquipment(preferredId);
             if (successMessage != null) {
-                showMessage(successMessage, "#555");
+                showMessage(successMessage, "#166534");
             } else if (data.specWarning() != null) {
                 showMessage(data.specWarning(), "#a15c00");
             } else {
@@ -245,9 +267,16 @@ public class EquipmentController {
             renderPage();
             equipmentTable.setPlaceholder(new Label("读取失败，请检查数据库配置后点击“刷新”重试。"));
             summaryLabel.setText("未加载");
-            showMessage("读取器材列表失败：" + friendlyError(task.getException())
+            String failure = "读取器材列表失败：" + friendlyError(task.getException())
                     + "\n请确认已执行 database/001_schema.sql 与 002_demo_data.sql，"
-                    + "并按 config/db.example.properties 填写 config/db.properties。", "#b91c1c");
+                    + "并按 config/db.example.properties 填写 config/db.properties。";
+            if (successMessage != null && !successMessage.isBlank()) {
+                String headline = successMessage.lines().findFirst().orElse(successMessage).strip();
+                showMessage(headline + " 但列表刷新失败，请点“刷新”重试。\n"
+                        + successMessage + "\n" + failure, "#b91c1c");
+            } else {
+                showMessage(failure, "#b91c1c");
+            }
             loading = false;
             updateActionState();
         });
@@ -364,7 +393,7 @@ public class EquipmentController {
         if (loading || filtering) {
             return;
         }
-        filteredItems = List.copyOf(EquipmentFilter.apply(allItems, keywordField.getText(), null,
+        filteredItems = List.copyOf(EquipmentFilter.apply(allItems, keywordField.getText(), statusFilter.getValue(),
                 categoryFilter.getValue(), brandFilter.getValue(), modelFilter.getValue(),
                 specValues, selectedSpecFilters()));
         if (resetPage) {
@@ -501,6 +530,7 @@ public class EquipmentController {
     private void resetFilters() {
         keywordField.clear();
         filtering = true;
+        statusFilter.setValue(null);
         categoryFilter.setValue(null);
         brandFilter.setValue(null);
         modelFilter.setValue(null);
@@ -511,10 +541,15 @@ public class EquipmentController {
 
     @FXML
     private void createEquipment() {
-        EquipmentEditorDialog.showForCreate(ownerWindow(), service).ifPresent(data ->
-                runMutation("新增成功：", () -> service.createWithSpecs(
+        EquipmentEditorDialog.showForCreate(ownerWindow(), service).ifPresent(data -> {
+            runMutation("已新增 " + data.assetCode() + "（" + data.name() + "）。", () -> {
+                long id = service.createWithSpecs(
                         data.assetCode(), data.name(), data.category(), data.modelCode(),
-                        data.status(), data.notes(), data.specs(), data.brand())));
+                        data.status(), data.notes(), data.specs(), data.brand());
+                EquipmentDraftStore.remove(EquipmentDraftStore.NEW_KEY);
+                return id;
+            }, true);
+        });
     }
 
     @FXML
@@ -523,12 +558,15 @@ public class EquipmentController {
         if (selected == null) {
             return;
         }
-        EquipmentEditorDialog.showForEdit(ownerWindow(), selected, service).ifPresent(data ->
-                runMutation("修改成功：", () -> {
-                    service.updateWithSpecs(selected.id(), data.assetCode(), data.name(), data.category(),
-                            data.modelCode(), data.status(), data.notes(), data.specs(), data.brand());
-                    return selected.id();
-                }));
+        EquipmentEditorDialog.showForEdit(ownerWindow(), selected, service).ifPresent(data -> {
+            runMutation("已保存 " + data.assetCode() + "（" + data.name() + "）的修改。", () -> {
+                service.updateWithSpecsAndFault(selected.id(), data.assetCode(), data.name(), data.category(),
+                        data.modelCode(), data.status(), data.notes(), data.specs(),
+                        data.faultReason(), data.brand());
+                EquipmentDraftStore.remove(selected.id());
+                return selected.id();
+            }, true);
+        });
     }
 
     @FXML
@@ -574,21 +612,54 @@ public class EquipmentController {
         if (file == null) {
             return;
         }
+        lastImportSkipped = List.of();
+        pendingImportSkipped = List.of();
+        updateSkippedButton();
         runCsvTask("正在导入 " + file.getName() + "…", () -> {
             EquipmentService.ImportResult result = service.importCsv(file.toPath());
-            StringBuilder message = new StringBuilder(result.summary());
-            if (!result.skipped().isEmpty()) {
-                int shown = Math.min(5, result.skipped().size());
-                for (int index = 0; index < shown; index++) {
-                    message.append('\n').append(result.skipped().get(index));
-                }
-                if (result.skipped().size() > shown) {
-                    message.append('\n').append("…另有 ")
-                            .append(result.skipped().size() - shown).append(" 行被跳过。");
-                }
+            pendingImportSkipped = result.skipped();
+            if (result.skipped().isEmpty()) {
+                return result.summary();
             }
-            return message.toString();
+            return result.summary() + "\n点击“查看跳过明细”查看全部 " + result.skipped().size() + " 行。";
         }, true);
+    }
+
+    /** 导入跳过的行全部保存在内存中，需要时通过可滚动的明细窗口逐条查看。 */
+    @FXML
+    private void showImportSkipped() {
+        if (lastImportSkipped.isEmpty()) {
+            return;
+        }
+        Dialog<Void> dialog = new Dialog<>();
+        Window owner = ownerWindow();
+        if (owner != null) {
+            dialog.initOwner(owner);
+        }
+        dialog.setTitle("导入跳过明细");
+        dialog.setHeaderText("共 " + lastImportSkipped.size() + " 行被跳过");
+        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+        dialog.getDialogPane().getStylesheets().addAll(
+                EquipmentController.class.getResource("/styles/app.css").toExternalForm(),
+                EquipmentController.class.getResource("/styles/equipment-ux.css").toExternalForm());
+        dialog.getDialogPane().getStyleClass().add("equipment-ux-dialog");
+        VBox list = new VBox(10);
+        for (int index = 0; index < lastImportSkipped.size(); index++) {
+            Label item = new Label((index + 1) + ". " + lastImportSkipped.get(index));
+            item.setWrapText(true);
+            item.setMaxWidth(Double.MAX_VALUE);
+            item.setStyle("-fx-text-fill: #172b3f;");
+            list.getChildren().add(item);
+        }
+        list.setPadding(new Insets(4, 8, 4, 4));
+        ScrollPane scroll = new ScrollPane(list);
+        scroll.setFitToWidth(true);
+        scroll.setPrefViewportWidth(560);
+        scroll.setPrefViewportHeight(300);
+        scroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        dialog.getDialogPane().setContent(scroll);
+        dialog.getDialogPane().setPrefWidth(640);
+        dialog.showAndWait();
     }
 
     @FXML
@@ -638,7 +709,12 @@ public class EquipmentController {
         };
         task.setOnSucceeded(event -> {
             loading = false;
+            if (!pendingImportSkipped.isEmpty()) {
+                lastImportSkipped = pendingImportSkipped;
+            }
+            pendingImportSkipped = List.of();
             updateActionState();
+            updateSkippedButton();
             if (reloadAfter) {
                 reload(task.getValue(), null);
             } else {
@@ -647,6 +723,7 @@ public class EquipmentController {
         });
         task.setOnFailed(event -> {
             loading = false;
+            pendingImportSkipped = List.of();
             updateActionState();
             showMessage("CSV 操作失败：" + friendlyError(task.getException()), "#b91c1c");
         });
@@ -675,10 +752,11 @@ public class EquipmentController {
 
         Optional<ButtonType> choice = confirm.showAndWait();
         if (choice.isPresent() && choice.get() == deleteType) {
-            runMutation("已删除：", () -> {
+            runMutation("已删除 " + selected.assetCode() + "（" + selected.name() + "）。", () -> {
                 service.delete(selected.id());
+                EquipmentDraftStore.remove(selected.id());
                 return null;
-            });
+            }, false);
         }
     }
 
@@ -686,7 +764,7 @@ public class EquipmentController {
      * 在后台线程执行写操作，成功后按操作前的筛选条件刷新列表。
      * 失败时保留当前表格内容，只把错误显示在底部，避免用户刚填的数据白填。
      */
-    private void runMutation(String successPrefix, Callable<Long> action) {
+    private void runMutation(String successMessage, Callable<Long> action, boolean keepDraft) {
         if (loading) {
             return;
         }
@@ -703,12 +781,16 @@ public class EquipmentController {
         task.setOnSucceeded(event -> {
             loading = false;
             updateActionState();
-            reload(successPrefix, task.getValue());
+            reload(successMessage, task.getValue());
         });
         task.setOnFailed(event -> {
             loading = false;
             updateActionState();
-            showMessage("操作失败：" + friendlyError(task.getException()), "#b91c1c");
+            String message = "操作失败：" + friendlyError(task.getException());
+            if (keepDraft) {
+                message += "\n已保留草稿，重新打开新增或编辑窗口可恢复。";
+            }
+            showMessage(message, "#b91c1c");
         });
 
         Thread worker = new Thread(task, "equipment-mutation");
@@ -740,7 +822,18 @@ public class EquipmentController {
         importButton.setDisable(loading);
         exportButton.setDisable(loading);
         templateButton.setDisable(loading);
+        updateSkippedButton();
         updatePageControls();
+    }
+
+    private void updateSkippedButton() {
+        if (importSkippedButton == null) {
+            return;
+        }
+        boolean visible = !lastImportSkipped.isEmpty();
+        importSkippedButton.setVisible(visible);
+        importSkippedButton.setManaged(visible);
+        importSkippedButton.setDisable(loading);
     }
 
     private Equipment selectedEquipment() {

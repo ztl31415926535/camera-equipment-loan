@@ -25,23 +25,38 @@ public final class EquipmentDetailView {
     private EquipmentDetailView() {
     }
 
-    /** 管理员详情：带状态和入库时间。 */
+    /** 管理员详情：带状态和入库时间。保留旧调用，默认参数定义已初始化。 */
     public static Node create(Equipment equipment, List<EquipmentSpec> specs, String error) {
+        return create(equipment, specs, error, true);
+    }
+
+    /**
+     * 管理员详情。definitionsInitialized 为 false 时（007 未执行或参数定义为空），
+     * 空参数文案会明确提示“参数定义尚未初始化”，而不是让用户误以为这件器材暂无参数。
+     */
+    public static Node create(Equipment equipment, List<EquipmentSpec> specs, String error,
+                              boolean definitionsInitialized) {
         return build(equipment.assetCode(), equipment.name(), equipment.brand(), equipment.category(),
                 equipment.modelCode(), EquipmentService.statusLabel(equipment.status()),
-                equipment.createdAt(), equipment.notes(), specs, error);
+                equipment.createdAt(), equipment.notes(), specs, error, definitionsInitialized);
     }
 
     /** 学生详情：预约目录只包含正常器材，因此状态固定显示“正常”，不显示入库时间。 */
     public static Node create(EquipmentOption option, List<EquipmentSpec> specs, String error) {
+        return create(option, specs, error, true);
+    }
+
+    /** 学生详情重载，参数定义是否初始化由调用方查询后传入。 */
+    public static Node create(EquipmentOption option, List<EquipmentSpec> specs, String error,
+                              boolean definitionsInitialized) {
         return build(option.assetCode(), option.name(), option.brand(), option.category(),
                 option.model(), EquipmentService.statusLabel(EquipmentStatus.AVAILABLE),
-                null, option.notes(), specs, error);
+                null, option.notes(), specs, error, definitionsInitialized);
     }
 
     private static Node build(String assetCode, String name, String brand, String category,
                               String model, String status, LocalDateTime createdAt, String notes,
-                              List<EquipmentSpec> specs, String error) {
+                              List<EquipmentSpec> specs, String error, boolean definitionsInitialized) {
         VBox root = new VBox(12);
         root.setPadding(new Insets(2, 4, 4, 4));
         root.setPrefWidth(540);
@@ -76,7 +91,7 @@ public final class EquipmentDetailView {
             return root;
         }
         if (specs == null || specs.isEmpty()) {
-            Label message = new Label("暂无参数记录。请确认已执行 database/007_equipment_catalog.sql。");
+            Label message = new Label(emptySpecMessage(definitionsInitialized));
             message.setStyle(MUTED);
             message.setWrapText(true);
             root.getChildren().add(message);
@@ -100,6 +115,51 @@ public final class EquipmentDetailView {
         }
         root.getChildren().add(parameters);
         return root;
+    }
+
+    /** 无参数记录时区分“确实暂无数据”与“007 参数定义尚未初始化”，便于单独测试。 */
+    static String emptySpecMessage(boolean definitionsInitialized) {
+        return definitionsInitialized
+                ? "该器材暂无技术参数。如需补充，可由管理员编辑该器材。"
+                : "参数定义尚未初始化。请先执行 database/007_equipment_catalog.sql，再查看或补充技术参数。";
+    }
+
+    /**
+     * 把后台读取参数时的异常转换成能给用户看的说明；表不存在时明确指出 007 未执行。
+     * 其它错误保留原始消息，避免把连接或权限问题误报成参数定义未初始化。
+     */
+    static String describeSpecError(Throwable exception) {
+        if (exception == null) {
+            return "未知错误";
+        }
+        String detail = exception.getMessage();
+        if (detail == null || detail.isBlank()) {
+            detail = exception.getClass().getSimpleName();
+        }
+        for (Throwable current = exception; current != null; current = current.getCause()) {
+            if (current instanceof java.sql.SQLException sqlException
+                    && ("42S02".equals(sqlException.getSQLState())
+                    || "42S22".equals(sqlException.getSQLState()))) {
+                return "参数表尚未初始化。请先执行 database/007_equipment_catalog.sql。（" + detail + "）";
+            }
+            String message = current.getMessage();
+            if (message == null) {
+                continue;
+            }
+            String lower = message.toLowerCase(java.util.Locale.ROOT);
+            boolean tableMissing = lower.contains("doesn't exist") || lower.contains("does not exist")
+                    || lower.contains("no such table") || lower.contains("unknown table")
+                    || message.contains("不存在");
+            boolean aboutSpecs = lower.contains("equipment_spec") || message.contains("参数");
+            if (tableMissing && aboutSpecs) {
+                return "参数表尚未初始化。请先执行 database/007_equipment_catalog.sql。（" + detail + "）";
+            }
+            if (current instanceof java.sql.SQLException && tableMissing) {
+                return "数据表尚未初始化。请先确认已执行 database/001_schema.sql 与 database/007_equipment_catalog.sql。（"
+                        + detail + "）";
+            }
+        }
+        return detail;
     }
 
     private static void addInfoRow(GridPane grid, int row, String labelText, String valueText) {

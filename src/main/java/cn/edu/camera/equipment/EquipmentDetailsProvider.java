@@ -46,19 +46,24 @@ public final class EquipmentDetailsProvider implements StudentFeatureProvider {
 
         private void load() {
             List<EquipmentSpec> specs = List.of();
+            boolean definitionsInitialized = false;
             String error = null;
             try {
-                specs = new EquipmentSpecRepository().findFor(option.id());
+                EquipmentSpecRepository repository = new EquipmentSpecRepository();
+                specs = repository.findFor(option.id());
+                definitionsInitialized = !repository.definitions().isEmpty();
             } catch (Exception exception) {
-                error = exception.getMessage() == null ? exception.getClass().getSimpleName() : exception.getMessage();
+                error = EquipmentDetailView.describeSpecError(exception);
             }
             List<EquipmentSpec> loaded = specs;
+            boolean initialized = definitionsInitialized;
             String failure = error;
             Platform.runLater(() -> {
                 if (closed) {
                     return;
                 }
-                root.getChildren().setAll(EquipmentDetailView.create(option, loaded, failure));
+                root.getChildren().setAll(EquipmentDetailView.create(
+                        option, loaded, failure, initialized));
             });
         }
 
