@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
@@ -7,51 +6,66 @@
            fx:controller="cn.edu.camera.auth.LoginController"
            styleClass="login-split" stylesheets="@../styles/upgrade.css">
   <HBox>
-    <VBox styleClass="brand-panel" HBox.hgrow="ALWAYS" spacing="18" alignment="CENTER_LEFT">
+    <VBox styleClass="brand-panel" HBox.hgrow="ALWAYS" spacing="18" alignment="CENTER_LEFT" minWidth="0">
       <Label text="学院影像器材" styleClass="brand-title"/>
       <Label text="预约与借还系统" styleClass="brand-sub" wrapText="true"/>
       <Region VBox.vgrow="ALWAYS"/>
       <Label text="学院器材服务" styleClass="brand-foot"/>
     </VBox>
-    <StackPane prefWidth="560" minWidth="500">
-      <VBox fx:id="loginCard" styleClass="login-card" maxWidth="380" maxHeight="-Infinity">
-        <Label text="账号登录" styleClass="login-title"/>
-        <Label text="请选择身份" styleClass="form-hint"/>
-        <HBox spacing="10">
-          <ToggleButton fx:id="roleStudent" text="学生" styleClass="role-chip" selected="true" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
-          <ToggleButton fx:id="roleAdmin" text="管理员" styleClass="role-chip" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
-        </HBox>
+    <StackPane prefWidth="520" minWidth="500">
+      <VBox fx:id="loginCard" styleClass="login-card" prefWidth="380" maxWidth="380" maxHeight="-Infinity">
+        <Label fx:id="formTitle" text="账号登录" styleClass="login-title"/>
+        <Label fx:id="formSubtitle" text="使用学生账号登录，或注册新账号。" styleClass="form-hint" wrapText="true"/>
 
-        <VBox fx:id="studentFields" spacing="6">
-          <Label text="账号" styleClass="field-label"/>
-          <TextField fx:id="username" promptText="学生账号"/>
-          <Label text="密码" styleClass="field-label"/>
-          <PasswordField fx:id="password" promptText="登录密码" onAction="#login"/>
+        <VBox fx:id="roleSection" spacing="6">
+          <Label text="登录身份" styleClass="field-label"/>
+          <HBox spacing="10">
+            <ToggleButton fx:id="roleStudent" text="学生" styleClass="role-chip" selected="true" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+            <ToggleButton fx:id="roleAdmin" text="管理员" styleClass="role-chip" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+          </HBox>
+        </VBox>
+
+        <VBox fx:id="studentFields" spacing="8">
+          <VBox spacing="4">
+            <Label text="账号" labelFor="$username" styleClass="field-label"/>
+            <TextField fx:id="username" promptText="学生账号" onAction="#submit"/>
+            <Label fx:id="usernameError" text="" wrapText="true" styleClass="form-error" visible="false" managed="false"/>
+          </VBox>
+          <VBox spacing="4">
+            <Label text="密码" labelFor="$password" styleClass="field-label"/>
+            <PasswordField fx:id="password" promptText="登录密码" onAction="#submit"/>
+            <Label fx:id="passwordError" text="" wrapText="true" styleClass="form-error" visible="false" managed="false"/>
+          </VBox>
         </VBox>
 
         <VBox fx:id="adminFields" spacing="6" visible="false" managed="false">
           <Label text="管理员账号" styleClass="field-label"/>
           <Label text="admin_demo" styleClass="block-hint"/>
-          <Label text="密码" styleClass="field-label"/>
-          <PasswordField fx:id="adminPassword" promptText="管理员密码" onAction="#login"/>
+          <VBox spacing="4">
+            <Label text="密码" labelFor="$adminPassword" styleClass="field-label"/>
+            <PasswordField fx:id="adminPassword" promptText="管理员密码" onAction="#submit"/>
+            <Label fx:id="adminPasswordError" text="" wrapText="true" styleClass="form-error" visible="false" managed="false"/>
+          </VBox>
         </VBox>
 
-        <Label fx:id="message" text="" wrapText="true" styleClass="form-hint"/>
+        <VBox fx:id="registerFields" spacing="8" visible="false" managed="false">
+          <VBox spacing="4">
+            <Label text="确认密码" labelFor="$confirm" styleClass="field-label"/>
+            <PasswordField fx:id="confirm" promptText="再次输入密码" onAction="#submit"/>
+            <Label fx:id="confirmError" text="" wrapText="true" styleClass="form-error" visible="false" managed="false"/>
+          </VBox>
+          <VBox spacing="4">
+            <Label text="姓名或昵称" labelFor="$displayName" styleClass="field-label"/>
+            <TextField fx:id="displayName" promptText="请输入姓名或昵称" onAction="#submit"/>
+            <Label fx:id="displayNameError" text="" wrapText="true" styleClass="form-error" visible="false" managed="false"/>
+          </VBox>
+          <Label text="账号需为 3–32 位字母、数字或下划线；密码至少 6 位。" styleClass="form-hint" wrapText="true"/>
+        </VBox>
+
+        <Label fx:id="message" text="" wrapText="true" styleClass="form-hint" visible="false" managed="false"/>
         <Button fx:id="loginButton" text="登 录" onAction="#login" defaultButton="true" maxWidth="Infinity" styleClass="primary"/>
+        <Button fx:id="registerButton" text="注册并登录" onAction="#register" defaultButton="false" maxWidth="Infinity" styleClass="primary" visible="false" managed="false"/>
         <Button fx:id="registerToggle" text="没有账号？立即注册" onAction="#toggleRegister" styleClass="link-button"/>
-
-        <VBox fx:id="registerFields" spacing="6" visible="false" managed="false">
-          <Separator/>
-          <Label text="注册新账号" styleClass="card-title"/>
-          <Label text="姓名或昵称" styleClass="field-label"/>
-          <TextField fx:id="displayName" promptText="姓名"/>
-          <Label text="确认密码" styleClass="field-label"/>
-          <PasswordField fx:id="confirm" promptText="再次输入密码"/>
-          <Label text="账号 3–32 位，密码至少 6 位。" styleClass="form-hint" wrapText="true"/>
-          <Button fx:id="registerButton" text="注册并登录" onAction="#register" maxWidth="Infinity"/>
-        </VBox>
-
-
       </VBox>
     </StackPane>
   </HBox>

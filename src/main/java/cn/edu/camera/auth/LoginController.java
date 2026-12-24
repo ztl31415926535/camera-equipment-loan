@@ -6,6 +6,7 @@ import cn.edu.camera.ui.UiMotion;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 import javafx.fxml.FXML;
+import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
@@ -13,6 +14,9 @@ import javafx.stage.Stage;
 /** 身份入口：学生登录/注册，管理员固定账号仅密码登录。 */
 public class LoginController {
     @FXML private VBox loginCard;
+    @FXML private Label formTitle;
+    @FXML private Label formSubtitle;
+    @FXML private VBox roleSection;
     @FXML private ToggleButton roleStudent;
     @FXML private ToggleButton roleAdmin;
     @FXML private VBox studentFields;
@@ -23,6 +27,11 @@ public class LoginController {
     @FXML private PasswordField adminPassword;
     @FXML private TextField displayName;
     @FXML private PasswordField confirm;
+    @FXML private Label usernameError;
+    @FXML private Label passwordError;
+    @FXML private Label adminPasswordError;
+    @FXML private Label confirmError;
+    @FXML private Label displayNameError;
     @FXML private Button loginButton;
     @FXML private Button registerButton;
     @FXML private Button registerToggle;
@@ -30,104 +39,185 @@ public class LoginController {
 
     private final AuthService auth = new AuthService();
     private final ToggleGroup roles = new ToggleGroup();
-    private boolean busy;
+    private final AuthUiState state = new AuthUiState();
 
     @FXML private void initialize() {
         UiMotion.playLoginIntro(loginCard);
         roleStudent.setToggleGroup(roles);
         roleAdmin.setToggleGroup(roles);
-        roles.selectedToggleProperty().addListener((observer, previous, current) -> {
-            if (current == null) {
-                roles.selectToggle(previous == null ? roleStudent : previous);
-                return;
-            }
-            boolean admin = current == roleAdmin;
-            studentFields.setVisible(!admin);
-            studentFields.setManaged(!admin);
-            adminFields.setVisible(admin);
-            adminFields.setManaged(admin);
-            if (admin) {
-                registerFields.setVisible(false);
-                registerFields.setManaged(false);
-                registerToggle.setVisible(false);
-                registerToggle.setManaged(false);
-            } else {
-                registerToggle.setVisible(true);
-                registerToggle.setManaged(true);
-                message.setText("");
-            }
-            clearSecrets();
+        roles.selectedToggleProperty().addListener((observer, previous, current) -> roleChanged(previous, current));
+        watchInput(username);
+        watchInput(password);
+        watchInput(adminPassword);
+        watchInput(displayName);
+        watchInput(confirm);
+        roles.selectToggle(roleStudent);
+        syncView();
+    }
+
+    private void watchInput(TextInputControl input) {
+        input.textProperty().addListener((observer, previous, current) -> {
+            if (state.inputChanged()) syncView();
         });
     }
 
+    private void roleChanged(Toggle previous, Toggle current) {
+        if (current == null) {
+            roles.selectToggle(previous == null ? roleStudent : previous);
+            return;
+        }
+        AuthUiState.Role next = current == roleAdmin ? AuthUiState.Role.ADMIN : AuthUiState.Role.STUDENT;
+        if (!state.chooseRole(next) && state.role() != next) {
+            roles.selectToggle(state.role() == AuthUiState.Role.ADMIN ? roleAdmin : roleStudent);
+            return;
+        }
+        syncView();
+    }
+
     @FXML private void toggleRegister() {
-        boolean open = !registerFields.isVisible();
-        registerFields.setVisible(open);
-        registerFields.setManaged(open);
-        registerToggle.setText(open ? "已有账号？返回登录" : "没有账号？立即注册");
-        if (!open) { displayName.clear(); confirm.clear(); }
-        message.setText("");
+        if (!state.toggleMode()) return;
+        syncView();
+        if (state.isAdminLogin()) adminPassword.requestFocus(); else username.requestFocus();
+    }
+
+    /** Enter in any input follows the active view, never the hidden button. */
+    @FXML private void submit() {
+        if (state.isRegister()) register(); else login();
     }
 
     @FXML private void login() {
-        if (busy) return;
-        boolean admin = roleAdmin.isSelected();
+        if (state.isBusy() || state.isRegister()) return;
+        boolean admin = state.isAdminLogin();
         String name = admin ? AuthService.ADMIN_USERNAME : username.getText();
-        char[] secret = (admin ? adminPassword.getText() : password.getText()).toCharArray();
-        if (admin && secret.length == 0) { message.setText("请输入管理员密码。"); return; }
+        String secretText = admin ? adminPassword.getText() : password.getText();
+        if (admin && secretText.isEmpty()) {
+            showFailure(AuthUiState.Field.ADMIN_PASSWORD, "请输入管理员密码。");
+            return;
+        }
+        char[] secret = secretText.toCharArray();
         run("正在登录…", () -> admin ? auth.loginAdmin(secret) : auth.loginStudent(name, secret),
                 this::enter, "登录失败：");
     }
 
     @FXML private void register() {
-        if (busy) return;
-        String account = username.getText(), display = displayName.getText();
+        if (state.isBusy() || !state.isRegister()) return;
+        String account = username.getText();
+        String display = displayName.getText();
         char[] secret = password.getText().toCharArray();
         char[] again = confirm.getText().toCharArray();
         run("正在注册…", () -> auth.register(account, display, secret, again),
-                user -> {
-                    message.setText("注册成功。");
-                    enter(user);
-                }, "注册失败：");
+                this::enter, "注册失败：");
     }
 
     private void enter(UserSession user) {
         UserSession.signIn(user);
-        clearSecrets();
         try {
             CameraLoanApp.show((Stage) loginButton.getScene().getWindow(), "main");
+            clearSecrets();
         } catch (Exception ex) {
             UserSession.signOut();
-            message.setText("主页面加载失败：" + BackgroundTasks.message(ex));
-            setBusy(false);
+            showFailure(AuthUiState.Field.FORM, "主页面加载失败：" + BackgroundTasks.message(ex));
         }
     }
 
     private <T> void run(String status, Callable<T> operation, Consumer<T> onSuccess,
                          String failurePrefix) {
-        setBusy(true);
-        message.setText(status);
+        if (!state.start(status)) return;
+        syncView();
         BackgroundTasks.run("login-database", operation, value -> {
-            setBusy(false);
+            state.succeed();
+            syncView();
             onSuccess.accept(value);
         }, error -> {
-            setBusy(false);
-            message.setText(failurePrefix + BackgroundTasks.message(error));
-            clearSecrets();
+            state.fail(BackgroundTasks.message(error), failurePrefix);
+            syncView();
+            focusErrorField();
         });
     }
 
-    private void setBusy(boolean value) {
-        busy = value;
-        loginButton.setDisable(value);
-        registerButton.setDisable(value);
-        roleStudent.setDisable(value);
-        roleAdmin.setDisable(value);
-        username.setDisable(value);
-        password.setDisable(value);
-        adminPassword.setDisable(value);
-        displayName.setDisable(value);
-        confirm.setDisable(value);
+    private void showFailure(AuthUiState.Field field, String text) {
+        state.fail(field, text);
+        syncView();
+        focusErrorField();
+    }
+
+    private void focusErrorField() {
+        if (!state.hasError()) return;
+        switch (state.errorField()) {
+            case USERNAME -> username.requestFocus();
+            case PASSWORD -> password.requestFocus();
+            case ADMIN_PASSWORD -> adminPassword.requestFocus();
+            case CONFIRM -> confirm.requestFocus();
+            case DISPLAY_NAME -> displayName.requestFocus();
+            case FORM -> { }
+        }
+    }
+
+    /** Binds all visibility, copy, default-button and feedback state from one source. */
+    private void syncView() {
+        formTitle.setText(state.title());
+        formSubtitle.setText(state.subtitle());
+        show(roleSection, state.showsRoleChoice());
+        show(studentFields, state.showsStudentFields());
+        show(adminFields, state.showsAdminFields());
+        show(registerFields, state.showsRegisterFields());
+        show(loginButton, state.showsLoginButton());
+        show(registerButton, state.showsRegisterButton());
+        show(registerToggle, state.showsModeSwitch());
+        registerToggle.setText(state.switchLinkText());
+        loginButton.setDefaultButton(state.loginIsDefault());
+        registerButton.setDefaultButton(state.registerIsDefault());
+
+        boolean disabled = state.isBusy();
+        loginButton.setDisable(disabled);
+        registerButton.setDisable(disabled);
+        registerToggle.setDisable(disabled);
+        roleStudent.setDisable(disabled);
+        roleAdmin.setDisable(disabled);
+        username.setDisable(disabled);
+        password.setDisable(disabled);
+        adminPassword.setDisable(disabled);
+        displayName.setDisable(disabled);
+        confirm.setDisable(disabled);
+
+        renderFieldError(AuthUiState.Field.USERNAME, usernameError, username);
+        renderFieldError(AuthUiState.Field.PASSWORD, passwordError, password);
+        renderFieldError(AuthUiState.Field.ADMIN_PASSWORD, adminPasswordError, adminPassword);
+        renderFieldError(AuthUiState.Field.CONFIRM, confirmError, confirm);
+        renderFieldError(AuthUiState.Field.DISPLAY_NAME, displayNameError, displayName);
+        renderFormMessage();
+    }
+
+    private void renderFieldError(AuthUiState.Field field, Label label, TextInputControl input) {
+        boolean failed = state.hasError() && state.errorField() == field;
+        label.setText(failed ? state.errorDisplayText() : "");
+        show(label, failed);
+        if (failed) {
+            if (!input.getStyleClass().contains("field-invalid")) input.getStyleClass().add("field-invalid");
+        } else {
+            input.getStyleClass().remove("field-invalid");
+        }
+    }
+
+    private void renderFormMessage() {
+        String text = "";
+        String style = null;
+        if (state.hasError() && state.errorField() == AuthUiState.Field.FORM) {
+            text = state.errorDisplayText();
+            style = "form-error";
+        } else if (!state.statusText().isBlank()) {
+            text = state.statusText();
+            style = "form-hint";
+        }
+        message.setText(text);
+        show(message, !text.isEmpty());
+        message.getStyleClass().removeAll("form-error", "form-hint", "form-ok");
+        if (style != null) message.getStyleClass().add(style);
+    }
+
+    private static void show(Node node, boolean visible) {
+        node.setVisible(visible);
+        node.setManaged(visible);
     }
 
     private void clearSecrets() {
